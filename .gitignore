@@ -1,0 +1,4 @@
+easy-does-it-backup-*.json
+*.log
+.DS_Store
+Thumbs.db

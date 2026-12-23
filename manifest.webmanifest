@@ -1,0 +1,16 @@
+{
+  "name": "Easy Does It",
+  "short_name": "Easy Does It",
+  "description": "Coaches the shoulder exercises a surgeon or therapist has cleared. Everything stays on this device.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#E9EEEA",
+  "theme_color": "#17302A",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

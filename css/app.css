@@ -1,0 +1,105 @@
+/* Easy Does It. Read at arm's length and from across the room, worked with one hand.
+   The look borrows from a carpenter's level: the vial green always means "this is where the bubble is". */
+@font-face{font-family:Atkinson;src:url(../vendor/font/atkinson-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Atkinson;src:url(../vendor/font/atkinson-700.woff2) format("woff2");font-weight:700;font-display:swap}
+:root{
+  --ground:#E9EEEA; --card:#FFFFFF; --ink:#17302A; --soft:#4A5F58; --line:#C3CFC9;
+  --go:#0E5E49; --go-deep:#0A4636; --vial:#D3E04B; --amber:#8A4B00; --amber-bg:#FFF1D6; --stop:#B3261E; --stop-bg:#FCE9E7;
+  --series-1:#257DE0; --series-2:#F47230;
+  --body:Atkinson,Verdana,"Segoe UI",sans-serif; color-scheme:light;
+}
+*{box-sizing:border-box}
+html{height:100%;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100%;background:var(--ground);color:var(--ink);font:400 21px/1.45 var(--body);padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+h1,h2,h3,p{margin:0;text-wrap:pretty}
+h1{font-size:clamp(33px,5.4vw,46px);line-height:1.12}
+h2{font-size:27px;line-height:1.2}
+h3{font-size:23px;line-height:1.25}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+a{color:var(--go-deep)}
+:focus-visible{outline:4px solid #1F6FEB;outline-offset:3px}
+[hidden]{display:none!important}
+.soft{color:var(--soft)} .big{font-size:25px} .stack{display:flex;flex-direction:column;gap:16px} .tight{gap:6px}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.quote{white-space:pre-line}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;min-height:68px;padding:12px 24px;border-radius:14px;border:2px solid var(--go);background:var(--card);color:var(--go-deep);font-weight:700;font-size:23px;line-height:1.2}
+.btn:active{transform:translateY(1px)}
+.btn.go{background:var(--go);color:#fff} .btn.go:hover{background:var(--go-deep)}
+.btn.big{min-height:92px;font-size:29px}
+.btn.stop{border-color:var(--stop);color:var(--stop)} .btn.stop.solid{background:var(--stop);color:#fff}
+.btn.slim{min-height:52px;padding:6px 16px;font-size:20px}
+.btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn[aria-pressed=true]::before{content:"✓";margin-right:10px}
+.btn:disabled{opacity:.5}
+.wide>.btn,.btn.wide{width:100%}
+
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:var(--ink);color:#fff}
+header.top strong{font-size:23px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:2px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs a{display:grid;place-items:center;min-height:78px;padding:4px 2px;text-decoration:none;color:var(--ink);font-weight:700;font-size:clamp(17px,4.7vw,23px);border-top:7px solid transparent}
+nav.tabs a[aria-current=page]{border-top-color:var(--go);background:#E4EEE9}
+main{max-width:860px;margin:0 auto;padding:22px 18px 30px;display:flex;flex-direction:column;gap:20px;outline:none}
+.card{background:var(--card);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.card.sling{background:var(--ink);color:#fff} .card.sling .soft{color:#C9D8D2} .card.sling .btn{border-color:var(--vial);background:transparent;color:#fff} .card.sling .btn.go{background:var(--vial);color:var(--ink)}
+.card.alert{background:var(--stop-bg);border:3px solid var(--stop)} .card.careful{background:var(--amber-bg);border:3px solid var(--amber)}
+.card.link{flex-direction:row;justify-content:space-between;align-items:center;text-decoration:none;color:var(--ink);min-height:78px} .card.link::after{content:"›";font-size:36px;line-height:1;color:var(--soft)}
+.exrow{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px;align-items:center} .exrow canvas{width:104px;height:109px}
+.divided>*+*{border-top:2px solid var(--ground);padding-top:14px}
+.pill{display:inline-block;padding:3px 14px;border-radius:99px;font-weight:700;font-size:19px;border:2px solid var(--soft)} .pill.open{border-color:var(--go);color:var(--go-deep)}
+.timer{font-size:84px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+ul{margin:0;padding-left:1.15em;display:flex;flex-direction:column;gap:10px}
+.src{font-size:18px;color:var(--soft)}
+
+.field{display:flex;flex-direction:column;gap:8px;border:0;margin:0;padding:0;min-width:0} .field>span,.field>legend{font-weight:700;padding:0} .field>legend{margin-bottom:8px}
+.field small{font-size:19px;color:var(--soft);font-weight:400}
+input:not([type=checkbox]):not([type=file]),select,textarea{width:100%;min-height:66px;padding:10px 16px;border:2px solid var(--soft);border-radius:12px;background:#fff;font-size:24px}
+textarea{min-height:130px} input.num{max-width:190px;font-size:32px;font-weight:700}
+input[type=checkbox]{width:38px;height:38px;flex:none;accent-color:var(--go)} .tick{display:flex;gap:16px;align-items:center;min-height:62px}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px} .choices .btn{min-height:80px} .days{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
+.painpad{display:grid;grid-template-columns:repeat(4,1fr);gap:10px} .painpad .btn{min-height:82px;font-size:32px;padding:4px} .painpad .btn:first-child{grid-column:span 2}
+.err{color:var(--stop);font-weight:700} .err::before{content:"! ";font-weight:700}
+
+/* session */
+#cam{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+#session{position:fixed;inset:0;z-index:20;background:var(--ink);color:#fff;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.stage{position:relative;min-height:0;background:#0E1F1B} .stage canvas{position:absolute;inset:0;width:100%;height:100%} #bigfig{object-fit:contain;background:var(--ground)}
+.mic{position:absolute;left:12px;top:12px;background:rgba(14,31,27,.85);padding:6px 14px;border-radius:10px;font-size:18px} .mic::before{content:"● ";color:var(--vial)}
+.side{display:flex;flex-direction:column;gap:12px;padding:12px 16px calc(14px + env(safe-area-inset-bottom))}
+.readout{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:22px} .readout b{font-size:clamp(76px,17vw,150px);line-height:.86;color:var(--vial);font-variant-numeric:tabular-nums} .readout>div:last-child{white-space:nowrap}
+.level{display:flex;flex-direction:column;gap:6px;text-align:center;font-weight:700;font-size:26px}
+.vial{position:relative;height:54px;border-radius:27px;background:var(--vial);box-shadow:inset 0 7px 12px rgba(255,255,255,.55),inset 0 -8px 12px rgba(60,75,0,.35);overflow:hidden}
+.vial i{position:absolute;top:0;bottom:0;width:5px;background:var(--ink);margin-left:-2px} .vial i:nth-child(1){left:20%} .vial i:nth-child(2){left:80%}
+#bubble{position:absolute;top:8px;left:50%;width:74px;height:38px;margin-left:-37px;border-radius:19px;background:rgba(255,255,255,.88);border:3px solid rgba(23,48,42,.55)}
+.level.near .vial{background:#F2A600} .level.over .vial{background:#E5483F} .level.blind .vial{background:#93A8A2} .level.blind #bubble{opacity:0}
+.level.near #zone::before{content:"! "} .level.over #zone::before{content:"✋ "}
+.caption{min-height:74px;display:grid;place-items:center;text-align:center;font-weight:700;font-size:clamp(26px,5.6vw,42px);line-height:1.15}
+.controls{display:grid;grid-template-columns:1.5fr 1fr;gap:12px} .controls .stop{background:#fff}
+.cover{position:fixed;inset:0;z-index:30;background:var(--ground);color:var(--ink);overflow:auto;padding:22px 18px calc(18px + env(safe-area-inset-bottom))}
+#session .cover{position:absolute;z-index:2}
+.coverbox{min-height:100%;max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.dock{margin-top:auto;padding-top:8px;display:flex;flex-direction:column;gap:12px}
+.readygrid{display:grid;grid-template-columns:minmax(120px,34%) minmax(0,1fr);gap:18px;align-items:start} .readyfig{width:100%;background:var(--card);border-radius:18px}
+.limitline{font-weight:700;color:var(--stop)}
+
+/* the free hand gets the main buttons */
+[data-free=right] .controls{direction:rtl} [data-free=right] .controls .btn{direction:ltr}
+@media (min-width:760px) and (orientation:landscape){
+  #session{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) minmax(330px,40%)} .side{justify-content:flex-end}
+  [data-free=left] #session{grid-template-columns:minmax(330px,40%) minmax(0,1fr)} [data-free=left] .stage{order:2}
+}
+@media (max-height:520px){ .caption{min-height:44px;font-size:24px} .readout b{font-size:60px} .btn.big{min-height:66px} }
+
+/* progress */
+.chart{position:relative} .chart svg{display:block;width:100%;height:auto;touch-action:pan-y} .chart text{font-family:var(--body)}
+.tip{position:absolute;top:6px;pointer-events:none;background:var(--ink);color:#fff;padding:8px 12px;border-radius:8px;font-size:17px;white-space:nowrap}
+.key{display:flex;gap:22px;flex-wrap:wrap;font-size:19px} .key span::before{content:"";display:inline-block;width:26px;height:4px;border-radius:2px;background:var(--c);margin-right:8px;vertical-align:middle}
+.scroll{overflow-x:auto} table{border-collapse:collapse;width:100%;font-size:18px;font-variant-numeric:tabular-nums} th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+summary{min-height:54px;display:flex;align-items:center;font-weight:700;cursor:pointer} summary::before{content:"▸ "} details[open] summary::before{content:"▾ "}
+.report{background:#fff;border-radius:18px;padding:22px;font-size:17px;line-height:1.35;gap:12px;display:flex;flex-direction:column} .report h1{font-size:27px} .report h2{font-size:19px} .report table{font-size:15px} .report .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+@media print{
+  @page{margin:11mm} body{background:#fff;padding:0;font-size:10pt} header.top,nav.tabs,.noprint{display:none!important} main{padding:0;max-width:none;display:block}
+  .report{padding:0;font-size:9.5pt;gap:7px} .report h1{font-size:15pt} .report h2{font-size:11pt} .report table{font-size:8.5pt} th,td{padding:2px 8px 2px 0} .report .two{grid-template-columns:1fr 1fr}
+}
+@media (prefers-reduced-motion:no-preference){ #bubble{transition:left .12s linear} }
