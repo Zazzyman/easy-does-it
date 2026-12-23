@@ -3,12 +3,13 @@ import {motionOf, limitOf, median, dayKey, cap} from "./logic.js";
 import {db} from "./store.js";
 import {h, btn, nice, niceDay} from "./dom.js";
 import {planText, unlocked} from "./app.js";
+import {openNotes} from "./extras.js";
 
 const day=864e5, sum=a=>a.reduce((x,y)=>x+y,0);
 /* Typical reach in one session: the middle value of its camera-measured repeats. */
 const reach=r=>{ const p=r.sets.filter(s=>s.camera).flatMap(s=>s.peaks); return p.length?Math.round(median(p)):null; };
 const reaches=id=>db.sessions.flatMap(s=>s.results.filter(r=>r.ex===id).map(r=>({at:s.at,v:reach(r)}))).filter(x=>x.v!=null);
-const pains=()=>db.sessions.filter(s=>s.pain?.before).map(s=>({at:s.at,before:s.pain.before.n,after:s.pain.after?.n??null}));
+const pains=()=>db.sessions.filter(s=>s.pain?.before).map(s=>({at:s.at,before:s.pain.before.n,after:s.pain.after?.n??null,check:!!s.check}));
 function perDay(n){ const t=new Date(); t.setHours(12,0,0,0); return [...Array(n)].map((_,i)=>{ const at=t-(n-1-i)*day; return {at,n:db.sessions.filter(s=>s.results.length&&dayKey(s.at)===dayKey(at)).length}; }); }
 
 const NS="http://www.w3.org/2000/svg", S=(n,a,t)=>{ const x=document.createElementNS(NS,n); for(const k in a) x.setAttribute(k,a[k]); if(t!=null) x.textContent=t; return x; };
@@ -41,7 +42,7 @@ function bars(rows,opt,words){
 const table=(head,rows)=>h("div",{class:"scroll"},h("table",{},h("thead",{},h("tr",{},head.map(t=>h("th",{},t)))),h("tbody",{},rows.map(r=>h("tr",{},r.map(c=>h("td",{},c)))))));
 const numbers=(head,rows)=>h("details",{class:"noprint"},h("summary",{},"Show the numbers"),table(head,rows));
 
-const painChart=(rows,H)=>lines(rows,[["before","var(--series-1)"],["after","var(--series-2)"]],{max:10,ticks:[0,2,4,6,8,10],H,label:"Pain from 0 to 10, before and after each session"},r=>[`Before: ${r.before}`,`After: ${r.after??"not answered"}`]);
+const painChart=(rows,H)=>lines(rows,[["before","var(--series-1)"],["after","var(--series-2)"]],{max:10,ticks:[0,2,4,6,8,10],H,label:"Pain from 0 to 10, before and after each session"},r=>r.check?[`Pain: ${r.before}`,"Logged on its own"]:[`Before: ${r.before}`,`After: ${r.after??"not answered"}`]);
 const painKey=()=>h("div",{class:"key"},h("span",{style:"--c:var(--series-1)"},"Before"),h("span",{style:"--c:var(--series-2)"},"After"));
 function reachChart(ex,rows,H){ const lim=limitOf(ex.plan), top=Math.max(lim||0,...rows.map(r=>r.v)), max=top<=45?60:top<=90?100:180, step=max===60?15:max===100?25:45, ticks=[]; for(let v=0;v<=max;v+=step) ticks.push(v);
   return lines(rows,[["v","var(--series-1)"]],{max,ticks,unit:"°",ref:lim,H,label:`${motionOf(ex).name}: estimated angle by session`},r=>[`About ${r.v}°`]); }
@@ -64,11 +65,12 @@ export function reportPage(){
     return [motionOf(ex).name,isOpen?planText(ex):"Locked",isOpen?`${cap(ex.plan.by)}${ex.plan.who?" "+ex.plan.who:""}, ${niceDay(ex.plan.date)}`:"–",isOpen?`${rs.length} of ${planned(ex)}`:String(rs.length),v.length?(v.length>1?`${v[0].v}° to ${v.at(-1).v}°`:`${v[0].v}°`):"Not measured",`${sum(sets.map(s=>s.nears))} early, ${sum(sets.map(s=>s.overs))} past limit`]; });
   const p=pains().filter(x=>x.at>=from), log=db.history.filter(x=>x.at>=from).slice(-8), charts=db.exercises.map(ex=>[ex,reaches(ex.id).filter(x=>x.at>=from)]).filter(x=>x[1].length>1).slice(0,3);
   return [h("div",{class:"row noprint"},btn("Print or save as PDF","go wide",()=>window.print())),
-    h("article",{class:"report"},h("h1",{},"Home exercise report"),h("p",{},`Name: ______________________    ${niceDay(dayKey(from))} to ${niceDay(dayKey(now))}`),
+    h("article",{class:"report"},h("h1",{},"Home exercise report"),h("p",{},`Name: ${S0.name.trim()||"______________________"}    ${niceDay(dayKey(from))} to ${niceDay(dayKey(now))}`),
       h("p",{},`Surgery: ${S0.side||"side not entered"} shoulder${S0.surgeryDate?", "+niceDay(S0.surgeryDate):""}. Sling mode: ${db.sling.on?"on":`off, cleared by ${db.sling.offBy} ${niceDay(db.sling.offDate)}`}.`),
       db.hold&&h("p",{class:"err"},`Exercises are paused since ${nice(db.hold.at)}: ${db.hold.why}`),
       h("h2",{},"Exercises, last 14 days"),rows.length?table(["Exercise","Plan as entered","Cleared by","Done of planned","Estimated angle","Warnings"],rows):h("p",{},"None entered."),
       h("div",{class:"two"},p.length>0&&h("div",{},h("h2",{},"Pain, 0 to 10"),painKey(),painChart(p,260)),...charts.map(([ex,r])=>h("div",{},h("h2",{},motionOf(ex).name+", estimated"),reachChart(ex,r,260)))),
-      log.length>0&&h("div",{},h("h2",{},"Notes"),h("ul",{style:"gap:2px"},log.map(x=>h("li",{},`${nice(x.at)}: ${x.text}`)))),
+      openNotes().length>0&&h("div",{},h("h2",{},"Things to ask or tell"),h("ul",{style:"gap:2px"},openNotes().slice(-10).map(n=>h("li",{},n.text)),openNotes().length>10&&h("li",{},`${openNotes().length-10} more in the app, under Things to ask or tell`))),
+      log.length>0&&h("div",{},h("h2",{},"Changes and pauses"),h("ul",{style:"gap:2px"},log.map(x=>h("li",{},`${nice(x.at)}: ${x.text}`)))),
       h("p",{},"Angles are phone-camera estimates of a typical repeat and can be off by 10 to 15 degrees or more. “Early” means the app said “far enough” about 15 degrees before the limit. The person typed in the plan and the pain scores."))];
 }

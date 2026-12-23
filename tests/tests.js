@@ -72,7 +72,7 @@ export async function runTests(toPose){
   ok("limit too small for the camera",!L.canWatch(20,5,10)&&!L.canWatch(15,0,10)&&L.canWatch(90,8,10)&&L.canWatch(null,8,10));
 
   group="Locks";
-  const T="2030-03-10", good=()=>({by:"therapist",who:"",date:"2030-03-01",arm:"right",type:"passive",limit:"90",noLimit:false,reps:"10",sets:"2",perDay:"3",days:[0,1,2,3,4,5,6],notes:""}), bad=(c,x=m("raiseFront"),s="")=>L.planProblems({...good(),...c},x,T,s).length>0;
+  const T="2030-03-10", good=()=>({by:"therapist",who:"",date:"2030-03-01",arm:"right",type:"passive",limit:"90",noLimit:false,noCam:false,reps:"10",sets:"2",perDay:"3",days:[0,1,2,3,4,5,6],notes:""}), bad=(c,x=m("raiseFront"),s="")=>L.planProblems({...good(),...c},x,T,s).length>0;
   ok("a new install has no exercises",L.fresh().exercises.length===0&&L.fresh().sling.on===true);
   ok("every box starts blank",Object.values(L.blankPlan()).every(v=>v===""||v===false||(Array.isArray(v)&&!v.length)));
   ok("a blank plan is locked",!L.isUnlocked({motion:"raiseFront",locked:false,plan:L.blankPlan()},T,""));
@@ -85,7 +85,8 @@ export async function runTests(toPose){
   group="Pain";
   ok("sharp stops",L.painStop({n:1,feel:"sharp"})); ok("clearly worse stops",L.painStop({n:3,feel:"worse"})); ok("up 2 during stops",L.painStop({n:5,feel:"usual",before:3})); ok("up 1 does not",!L.painStop({n:4,feel:"usual",before:3}));
   ok("2 above usual stops",L.painStop({n:5,feel:"usual",usual:3})); ok("steady pain does not",!L.painStop({n:3,feel:"usual",usual:3,before:3})); ok("zero is a real answer",L.painStop({n:2,feel:"usual",before:0}));
-  const ses=n=>({at:1,results:[],pain:{before:{n}}}); ok("usual needs 3 answers",L.usualPain([ses(2),ses(2)])===null&&L.usualPain([ses(0),ses(2),ses(4)])===2);
+  const ses=(n,did=1)=>({at:1,results:did?[{}]:[],pain:{before:{n}}}); ok("usual needs 3 answers",L.usualPain([ses(2),ses(2)])===null&&L.usualPain([ses(0),ses(2),ses(4)])===2);
+  ok("a run of bad days doesn't raise usual",L.usualPain([ses(2),ses(2),ses(2),...Array(9).fill(ses(8,0))])===2);
 
   group="Due today";
   { const now=new Date(2030,2,10,15).getTime(), ex={id:"x",plan:{...good(),perDay:"2",days:[0]}}, s=t=>({at:t,results:[{ex:"x",sets:[{reps:3}]}]});
@@ -100,6 +101,12 @@ export async function runTests(toPose){
   { const run=(fps,ms,g=new L.PaceGuard(),t0=0)=>{ let last=null; for(let t=t0;t<=t0+ms;t+=1000/fps) last=g.update(true,t)||last; return last; };
     ok("a steady 10 pictures a second is fine",run(10,20000)===null); ok("3 a second stops the watching",run(3,20000)==="stop"); ok("a frozen camera stops the watching",(()=>{ const g=new L.PaceGuard(); let x=null; for(let t=0;t<7000;t+=60) x=g.update(false,t)||x; return x; })()==="stop");
     ok("one hiccup only warns",(()=>{ const g=new L.PaceGuard(), seen=[]; for(let t=0;t<20000;t+=100){ if(t>6000&&t<10000) continue; const x=g.update(true,t); if(x) seen.push(x); } return seen.length===1&&seen[0]==="warn"; })()); }
+
+  ok("turning the camera off or on needs a new clearance",L.planChanged({...good()},{...good(),noCam:true})&&L.blankPlan().noCam===false);
+
+  group="After an appointment";
+  { const now=new Date(2030,2,10,15).getTime(), a=(date,time="",asked)=>({date,time,asked});
+    ok("asks once it has passed",L.pastAppts([a("2030-03-09"),a("2030-03-10","14:00")],now).length===2); ok("not before it, and not twice",L.pastAppts([a("2030-03-10","16:00"),a("2030-03-10"),a("2030-03-09","",true)],now).length===0); }
 
   group="Voice words";
   ok("stop is easier to trigger than go",L.heard("stop",.82,false)&&!L.heard("go",.82,false)); { const g=new L.WordGate(); ok("one stray go does nothing",g.push("go",.99,0,false)===null); ok("go heard twice in a row counts",g.push("go",.99,300,false)==="go"); ok("a stop right after a go counts",g.push("stop",.9,600,false)==="stop"); ok("the same word isn't counted twice",g.push("stop",.99,900,false)===null); }

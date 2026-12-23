@@ -1,5 +1,5 @@
 /* Pages, the pain check before and after, and reminders while the app is open. */
-import {motionOf, isUnlocked, limitOf, dueToday, dayKey, usualPain, painStop, other, cap, planProblems} from "./logic.js";
+import {motionOf, isUnlocked, limitOf, dueToday, dayKey, usualPain, painStop, other, pastAppts} from "./logic.js";
 import {db, save, saveFailed, note, keepData} from "./store.js";
 import {say, hush, alarm} from "./voice.js";
 import {h, btn, link, nice, niceDay, clock, clockOf} from "./dom.js";
@@ -8,6 +8,7 @@ import {startSession, run, aimFigure, armLine, pause, hurts} from "./session.js"
 import {EMERGENCY, CALL, LIMITS, SRC} from "./warnings.js";
 import * as setup from "./setup.js";
 import * as progress from "./progress.js";
+import * as extras from "./extras.js";
 
 const $=id=>document.getElementById(id), main=$("main");
 export const today = () => dayKey(Date.now());
@@ -24,9 +25,9 @@ export function planText(ex){ const p=ex.plan, l=limitOf(p); return `${armLine(p
 
 /* ---------------------------------------------------------------- routes */
 const PAGES={today:todayPage, exercises:exercisesPage, help:helpPage, about:aboutPage, okay:okayPage, more:setup.more, setup:setup.setupPage, plan:setup.planPage, meds:setup.medsPage, milestones:setup.milestonesPage,
-  appts:setup.apptsPage, sling:setup.slingPage, sound:setup.soundPage, backup:setup.backupPage, progress:progress.progressPage, report:progress.reportPage};
+  appts:setup.apptsPage, sling:setup.slingPage, sound:setup.soundPage, backup:setup.backupPage, check:extras.checkPage, notes:extras.notesPage, you:extras.youPage, sheet:extras.sheetPage, pain:painPage, progress:progress.progressPage, report:progress.reportPage};
 export function route(){
-  const [,name="today",arg]=location.hash.split("/"); document.body.dataset.free=other(db.setup.side||"right"); hush();
+  const [,name="today",arg]=location.hash.split("/"); extras.leave(); extras.applySize(); document.body.dataset.free=other(db.setup.side||"right"); hush();
   const tab=["today","exercises","progress"].includes(name)?name:name==="report"?"progress":name==="help"?"":"more";
   document.querySelectorAll("nav.tabs a").forEach(a=>a.hash==="#/"+tab?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   if((!db.setup.side||!db.setup.agreed)&&!["help","backup"].includes(name)) return welcome();
@@ -63,6 +64,24 @@ function doseRow(x){
     x.log?h("div",{class:"row"},h("span",{class:"pill open"},`${x.log.what==="skipped"?"Skipped":"Taken"}, marked ${clock(x.log.at)}`),btn("Undo","slim",()=>{ db.medLog=db.medLog.filter(l=>l!==x.log); save(); route(); }))
       :h("div",{class:"stack tight"},late&&h("p",{},"Not marked yet. If you missed it, follow the label or ask your pharmacist."),btn("I've taken it","wide",()=>{ markDose(x,"taken"); route(); })));
 }
+/* A medicine taken only when needed: the app keeps the times, and gives no view on when the next one is safe. */
+function needRow(m){
+  const last=db.medLog.filter(l=>l.id===m.id).at(-1);
+  return h("div",{class:"stack tight"},h("h3",{},m.name),m.note&&h("p",{class:"soft quote"},m.note),h("p",{},last?`Last marked: ${dayKey(last.at)===today()?"today":nice(last.at)}, ${clock(last.at)}.`:"Not marked yet."),
+    btn("I'm taking it now","wide",()=>{ db.medLog.push({id:m.id,day:today(),time:"",at:Date.now(),what:"taken"}); save(); route(); }),last&&Date.now()-last.at<36e5&&btn("Undo the last one","slim",()=>{ db.medLog=db.medLog.filter(l=>l!==last); save(); route(); }),h("p",{class:"soft"},"Follow the label for how often. The app can't tell you when it's safe to take more."));
+}
+/* After an appointment the plan may be different, so this is asked on Today and again before any exercise. */
+function afterCard(a,then){
+  const done=what=>{ a.asked=true; note(`After the appointment on ${niceDay(a.date)}: ${what} changed.`); save(); };
+  return h("section",{class:"card careful"},h("h2",{},"Did they change anything?"),h("p",{class:"big"},`You had an appointment on ${niceDay(a.date)}${a.who?" with "+a.who:""}. If they changed an exercise, a limit or your sling, update it before you exercise again.`),
+    btn("Something changed","go wide",()=>{ done("something"); go("#/setup"); say("Update what changed before you exercise again.",3); }),btn("Nothing changed","wide",()=>{ done("nothing"); then(); }));
+}
+function painLine(){ const s=db.sessions.filter(s=>s.pain?.before).at(-1); if(!s) return "Log it any time. It goes on your chart."; const a=s.pain.after||s.pain.before; return `Last answer: ${a.n} out of 10, ${dayKey(s.at)===today()?"today":nice(s.at)}.`; }
+function painPage(){
+  setTimeout(()=>askPain("before",(n,feel)=>{ const why=painStop({n,feel,usual:usualPain(db.sessions)}); db.sessions.push({at:Date.now(),mins:0,check:true,results:[],pain:{before:{n,feel},after:null,during:null}}); save(); if(why&&!db.hold) return stopFor(why);
+    paint(h("h1",{},"Saved"),h("p",{class:"big"},`${n} out of 10.`),db.hold&&holdCard(),btn("Back to today","go big wide",()=>go("#/today"))); say("Saved.",3); }),0);
+  return [];
+}
 function holdCard(){
   return h("section",{class:"card alert"},h("h2",{},"Exercises are paused"),h("p",{},`${db.hold.why} (${nice(db.hold.at)})`),h("p",{class:"big"},h("strong",{},"Call your surgeon or therapist before you exercise again.")),
     ...callButtons(),h("a",{class:"btn wide",href:"#/okay"},"They said I can carry on"));
@@ -80,30 +99,34 @@ function iceCard(){
     const inp=h("input",{class:"num",id:"iceMin",inputmode:"numeric",value:S.iceMinutes,"aria-label":"Minutes"}), err=h("p",{class:"err",hidden:true,role:"alert"});
     box.append(h("h2",{},"Icing timer"),h("label",{class:"field"},h("span",{},"Minutes your surgeon or therapist told you"),inp),err,
       btn("Start the timer","go wide",()=>{ const n=+inp.value.trim(); if(!(n>=1&&n<=120)){ err.textContent="Type the number of minutes they told you."; err.hidden=false; say(err.textContent,3); return; }
-        S.iceMinutes=String(n); startIce(); }),h("p",{class:"soft"},"Wrap the ice in a clean towel. Never put it straight on your skin."));
+        S.iceMinutes=String(n); startIce(); }),h("p",{class:"soft"},"Wrap the ice in a clean towel. Never put it straight on your skin."),iced()>0&&h("p",{},h("strong",{},`Iced today: ${iced()} time${iced()===1?"":"s"}.`)));
   }
   return box;
 }
+const iced=()=>db.iceLog.filter(x=>dayKey(x.at)===today()).length;
 let iceLock; function startIce(){ db.ice.until=Date.now()+S0()*60000; save(); navigator.wakeLock?.request("screen").then(l=>iceLock=l,()=>{}); say(`Icing timer started. ${S0()} minutes.`,3); go("#/today"); route(); }
 const S0=()=>+db.setup.iceMinutes, mmss=ms=>{ const s=Math.ceil(ms/1000); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; };
 
 function todayPage(){
-  const hr=new Date().getHours(), hi=hr<12?"Good morning":hr<18?"Good afternoon":"Good evening", now=Date.now(), d=today();
+  const hr=new Date().getHours(), hi=(hr<12?"Good morning":hr<18?"Good afternoon":"Good evening")+(db.setup.name.trim()?", "+db.setup.name.trim():""), now=Date.now(), d=today();
   const open=unlocked(), due=open.map(ex=>({ex,...dueToday(ex,db.sessions,now)})), left=due.filter(x=>x.due), meds=doses();
   const appt=db.appts.filter(a=>a.date>=d).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0], ms=db.milestones.filter(m=>!m.done).sort((a,b)=>a.date.localeCompare(b.date));
-  const lines=[hi+".",db.hold?"Exercises are paused. Call your surgeon or therapist.":!open.length?"All exercises are locked.":left.length?`Exercises left today: ${left.map(x=>`${motionOf(x.ex).name}, ${x.of-x.done} more time${x.of-x.done===1?"":"s"}`).join(". ")}.`:"No more exercises due today.",
+  const lines=[hi+".",db.setup.card.trim()&&"A note for you: "+db.setup.card.trim(),db.hold?"Exercises are paused. Call your surgeon or therapist.":!open.length?"All exercises are locked.":left.length?`Exercises left today: ${left.map(x=>`${motionOf(x.ex).name}, ${x.of-x.done} more time${x.of-x.done===1?"":"s"}`).join(". ")}.`:"No more exercises due today.",
     db.sling.on?"Keep your sling on, unless you were told to take it off.":"",...meds.filter(x=>!x.log).map(x=>`Medicine at ${clockOf(x.time)}: ${x.m.name}.`),appt?`Next appointment: ${niceDay(appt.date)}${appt.time?" at "+clockOf(appt.time):""}${appt.who?", "+appt.who:""}.`:""];
   return [h("div",{class:"row",style:"justify-content:space-between"},h("div",{},h("h1",{},hi),h("p",{class:"big soft"},new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"}))),aloud("Read today to me",lines.filter(Boolean).join(" "))),
     saveFailed&&h("section",{class:"card alert"},h("h2",{},"Nothing is being saved"),h("p",{},"This browser is blocking storage. Open the app in Chrome, not in a private or incognito tab.")),
-    db.hold&&holdCard(), slingCard(),
+    db.setup.card.trim()&&h("section",{class:"card note"},h("p",{class:"big quote"},db.setup.card.trim())),
+    db.hold&&holdCard(), slingCard(), ...pastAppts(db.appts,now).map(a=>afterCard(a,route)),
     ...ms.filter(m=>m.date<=d).map(m=>h("section",{class:"card careful"},h("h2",{},m.what),h("p",{},`Your ${m.by||"surgeon"} gave ${niceDay(m.date)} for this. Check with them before you change anything.`),h("a",{class:"btn wide",href:"#/milestones"},"Open milestones"))),
     h("section",{class:"card"},h("h2",{},"Exercises"),
       !open.length?h("div",{class:"stack"},h("p",{class:"big"},"All exercises are locked. Each one opens only after your surgeon or therapist clears it."),h("a",{class:"btn wide",href:"#/setup"},"Enter what they cleared"))
       :h("div",{class:"stack divided"},due.filter(x=>x.on).map(x=>h("div",{class:"exrow"},fig(x.ex),h("div",{},h("h3",{},motionOf(x.ex).name),h("p",{},`${Math.min(x.done,x.of)} of ${x.of} done today`)))),
         !db.hold&&(left.length?h("div",{style:"padding-top:16px"},btn(left.length===1?"Start":"Start these","go big wide",()=>begin(left.map(x=>x.ex)))):h("p",{class:"big"},"Nothing more is due today. Rest is part of the plan.")))),
-    h("section",{class:"card"},h("h2",{},"Medicine times"),meds.length?h("div",{class:"stack divided"},meds.map(doseRow)):h("p",{},"No times entered."),h("a",{class:"btn wide",href:"#/meds"},meds.length?"Change medicine times":"Add medicine times")),
+    h("section",{class:"card"},h("h2",{},"Pain"),h("p",{},painLine()),h("a",{class:"btn wide",href:"#/pain"},"Log my pain now")),
+    h("section",{class:"card"},h("h2",{},"Medicine times"),db.meds.length?h("div",{class:"stack divided"},meds.map(doseRow),db.meds.filter(m=>!m.times.length).map(needRow)):h("p",{},"No times entered."),h("a",{class:"btn wide",href:"#/meds"},db.meds.length?"Change medicine times":"Add medicine times")),
     iceCard(),
-    h("section",{class:"card"},h("h2",{},"Next appointment"),appt?h("p",{class:"big"},h("strong",{},niceDay(appt.date)+(appt.time?", "+clockOf(appt.time):"")),h("br"),[appt.who,appt.where].filter(Boolean).join(", ")):h("p",{},"None entered."),h("a",{class:"btn wide",href:"#/appts"},appt?"All appointments":"Add an appointment")),
+    h("section",{class:"card"},h("h2",{},"Next appointment"),appt?h("p",{class:"big"},h("strong",{},niceDay(appt.date)+(appt.time?", "+clockOf(appt.time):"")),h("br"),[appt.who,appt.where].filter(Boolean).join(", ")):h("p",{},"None entered."),h("a",{class:"btn wide",href:"#/appts"},appt?"All appointments":"Add an appointment"),
+      h("a",{class:"btn wide",href:"#/notes"},extras.openNotes().length?`Things to ask or tell: ${extras.openNotes().length}`:"Write down a question")),
     ms.some(m=>m.date>d)&&h("section",{class:"card"},h("h2",{},"Coming up"),...ms.filter(m=>m.date>d).slice(0,3).map(m=>h("p",{},h("strong",{},niceDay(m.date)+": "),m.what)),h("p",{class:"soft"},"Dates from your surgeon or therapist.")),
     db.sessions.length>0&&now-db.lastBackup>14*864e5&&h("a",{class:"card link",href:"#/backup"},h("span",{},h("strong",{},"Make a backup. "),"Phones can erase saved website data."))];
 }
@@ -112,17 +135,19 @@ function todayPage(){
 function exercisesPage(){
   const open=unlocked(), shut=db.exercises.filter(x=>!open.includes(x));
   return [h("h1",{},"Exercises"),db.hold&&holdCard(),
-    ...open.map(ex=>{ const x=dueToday(ex,db.sessions,Date.now()); return h("section",{class:"card"},h("div",{class:"exrow"},fig(ex),h("div",{class:"stack tight"},h("h2",{},motionOf(ex).name),h("p",{},planText(ex)))),ex.plan.notes&&h("p",{class:"quote"},h("strong",{},"From your therapist: "),ex.plan.notes),
+    ...open.map(ex=>{ const x=dueToday(ex,db.sessions,Date.now()); return h("section",{class:"card"},h("div",{class:"exrow"},fig(ex),h("div",{class:"stack tight"},h("h2",{},motionOf(ex).name),h("p",{},planText(ex)))),ex.plan.notes&&h("p",{class:"quote"},h("strong",{},"From your therapist: "),ex.plan.notes),aloud("Read this to me",`${motionOf(ex).name}. ${motionOf(ex).cue} ${planText(ex)} ${ex.plan.notes}`),
       h("p",{class:"soft"},`Cleared by your ${ex.plan.by} on ${niceDay(ex.plan.date)}.`),
       !db.hold&&(x.due?btn("Start","go big wide",()=>begin([ex])):h("p",{class:"big"},x.on?`Done for today: ${x.done} of ${x.of}.`:"Not planned for today."))); }),
     ...shut.map(ex=>h("section",{class:"card"},h("h2",{},motionOf(ex).name),h("p",{},h("span",{class:"pill"},"Locked")),h("p",{},ex.locked?"Someone locked this one. Your surgeon or therapist has to clear it again.":"This one is missing details."),h("a",{class:"btn wide",href:"#/plan/"+ex.id},"Open in Setup"))),
     !open.length&&h("section",{class:"card"},h("h2",{},"Everything is locked"),h("p",{class:"big"},"That's how it should be until your surgeon or therapist clears an exercise. When they do, enter it in Setup with the date.")),
+    h("a",{class:"card link",href:"#/check"},h("strong",{},"Check the camera and voice")),
     h("a",{class:"card link",href:"#/setup"},h("strong",{},"Setup, for you and your therapist"))];
 }
 
 /* ---------------------------------------------------------------- before: warning signs and pain */
 function begin(list){
   if(db.hold) return go("#/exercises");
+  const past=pastAppts(db.appts,Date.now())[0]; if(past){ paint(h("h1",{},"Before you start"),afterCard(past,()=>begin(list))); return say(`You had an appointment on ${niceDay(past.date)}. Did they change anything?`,3); }
   const signs=[...EMERGENCY.map(x=>x[0]),"Fever, chills, or trouble with the wound","A numb, cold or discolored hand","A new pop, or suddenly not being able to move the arm"];
   paint(h("h1",{},"Any of these right now?"),h("ul",{class:"big"},signs.map(t=>h("li",{},t))),h("div",{class:"stack"},btn("No, none of these","go big wide",()=>askPain("before",(n,feel)=>checked(list,n,feel))),btn("Yes, or I'm not sure","stop big wide",()=>go("#/help"))));
   say("Before we start. Do you have any of these right now? "+signs.join(". ")+".",3);
@@ -162,7 +187,7 @@ function finished(s,r){
     ...s.results.map(x=>h("p",{class:"big"},h("strong",{},x.name+": "),`${x.sets.reduce((a,y)=>a+y.reps,0)} of ${x.asked.reps*x.asked.sets}`)),
     past.length>0&&h("section",{class:"card careful"},h("p",{},`${past.join(" and ")}: the camera saw your arm pass the limit. Tell your therapist.`)),
     db.sling.on&&h("section",{class:"card sling"},h("h2",{},"Put your sling back on")),
-    +db.setup.iceMinutes>0&&btn(`Start the icing timer, ${db.setup.iceMinutes} minutes`,"wide",startIce),btn("Finish","go big wide",()=>go("#/today")||route()));
+    +db.setup.iceMinutes>0&&btn(`Start the icing timer, ${db.setup.iceMinutes} minutes`,"wide",startIce),btn("Write a note for your therapist","wide",()=>go("#/notes")),btn("Finish","go big wide",()=>go("#/today")||route()));
   say("Done for now."+(db.sling.on?" Put your sling back on.":"")+(past.length?" Your arm passed the limit today, so tell your therapist.":""),3);
 }
 function okayPage(){
@@ -194,13 +219,16 @@ function showAlert(title,body,...buttons){ const a=$("alert"); a.replaceChildren
 const closeAlert=()=>{ $("alert").hidden=true; if(!busy()&&/^#?\/?(today)?$/.test(location.hash.replace("#/",""))) route(); };
 function tick(){
   const left=db.ice.until-Date.now(), el=$("iceLeft"); if(el&&left>0) el.textContent=mmss(left);
-  if(db.ice.until&&left<=0&&!busy()&&$("alert").hidden){ db.ice.until=0; save(); iceLock?.release().catch(()=>{}); alarm(); say("Time's up. Take the ice off, and check your skin.",3); showAlert("Take the ice off","Check your skin.",btn("OK","go big",closeAlert)); return; }
+  if(db.ice.until&&left<=0&&!busy()&&$("alert").hidden){ db.ice.until=0; db.iceLog.push({at:Date.now()}); save(); iceLock?.release().catch(()=>{}); alarm(); say("Time's up. Take the ice off, and check your skin.",3); showAlert("Take the ice off","Check your skin.",btn("OK","go big",closeAlert)); return; }
   if(busy()||!$("alert").hidden) return;
   const x=doses().find(x=>{ const late=minutesNow()-minutesOf(x.time), k=today()+x.m.id+x.time; return !x.log&&late>=0&&late<=60&&Date.now()>(snoozed[k]||0); }); if(!x) return;
   const k=today()+x.m.id+x.time; snoozed[k]=Date.now()+10*60000; alarm(); setTimeout(()=>say(`It's ${clock(Date.now())}. Medicine time: ${x.m.name}.`,3),1100);
   showAlert(x.m.name,[`Set for ${clockOf(x.time)}.`,x.m.note].filter(Boolean).join(" "),btn("I've taken it","go big",()=>{ markDose(x,"taken"); closeAlert(); }),btn("Remind me in 10 minutes","",closeAlert),btn("Skip this one","",()=>{ markDose(x,"skipped"); closeAlert(); }));
 }
 setInterval(tick,1000);
+
+/* Chrome offers this only when the app can be installed and isn't yet. */
+export let install=null; addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); install=e; if(location.hash==="#/more") route(); }); addEventListener("appinstalled",()=>{ install=null; });
 
 if("serviceWorker" in navigator&&location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
 route();

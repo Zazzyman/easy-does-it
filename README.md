@@ -19,6 +19,17 @@ A web app for doing shoulder exercises at home after rotator cuff surgery. It us
 
 [SOURCES.md](SOURCES.md) lists the pages behind the warnings, and which rules were chosen for this app.
 
+## What is in it
+
+- **Today:** what is due, sling reminder, pain check, medicine times, icing timer, next appointment.
+- **Exercises:** a moving figure, a camera count, a warning before the limit, and one spoken tip at a time. Start and pause by voice or a big button.
+- **Setup:** the plan for each exercise, with who cleared it and when. There is a blank sheet to print and take to an appointment.
+- **After an appointment:** the app asks whether anything changed before the next exercise.
+- **Progress:** pain, sessions and estimated movement, with a one-page report.
+- **More:** camera and voice check, questions for the next visit, milestones, text size, backup and restore.
+
+Reminders work only while the app is open on the screen. Use the phone's own alarms for anything that matters.
+
 ## Privacy
 
 Everything runs in the browser. The page's security policy blocks it from sending anything to another site. Camera pictures and sound are used and dropped, never recorded. What is typed stays in that browser until it is erased, so there is a backup and restore page. Backup files hold health details: keep them out of this repository.

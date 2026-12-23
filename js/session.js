@@ -57,7 +57,7 @@ const times=n=>`${n} time${+n===1?"":"s"}`;
 async function doExercise(ex,i){
   const m=motionOf(ex), p=ex.plan, limit=limitOf(p), sets=+p.sets, want=+p.reps;
   const res={ex:ex.id,name:m.name,motion:m.id,arm:p.arm,type:p.type,limit,asked:{reps:want,sets},sets:[],ended:""};
-  run.skip=false; run.mark=null; let how=m.camera&&run.camera?"camera":"count"; stage("figure",ex); level(null); readout(armLine(p),"","");
+  run.skip=false; run.mark=null; let how=m.camera&&!p.noCam&&run.camera?"camera":"count"; stage("figure",ex); level(null); readout(armLine(p),"","");
   if(await ready(ex,m,p,how,i)==="skip") return;
   run.results.push(res);
   if(how==="camera"){ how=await cameraReady(ex,m,p); if(how==="skip"){ res.ended="skipped"; return; } }
@@ -92,7 +92,7 @@ function ready(ex,m,p,how,i){
         h("p",{class:"big"},h("strong",{},armLine(p)+". ")," "+typeLine(p.type)+"."), h("p",{class:"big"},h("strong",{},planLine(p)+".")),
         limit!=null?h("p",{class:"limitline"},`Stay under ${limit}° ${m.angleIs}.`):m.camera&&h("p",{},"Your therapist gave no angle limit."),
         p.notes&&h("p",{class:"quote"},h("strong",{},"From your therapist: "),p.notes), place&&h("p",{},place),
-        how==="count"&&h("p",{},"I can't see this one, so I'll count out loud."+(limit!=null?" I can't warn you about your limit.":"")))),
+        how==="count"&&h("p",{},(p.noCam?"The camera is off for this one, so I'll count out loud.":"I can't see this one, so I'll count out loud.")+(limit!=null?" I can't warn you about your limit.":"")))),
       h("div",{class:"dock"},btn("Start","go big",()=>end("go")),btn("Skip","",()=>end("skip")),btn("Finish for now","",endNow)));
     run.goFn=()=>end("go");
     say(`${i?"Next":"First"}: ${m.name}. ${armLine(p)}. ${m.cue} ${planLine(p)}. ${p.type==="passive"?"Keep the arm loose, and let it be moved for you. ":""}${p.notes?"Your therapist says: "+p.notes.trim().replace(/[.\s]+$/,"")+". ":""}${place||""} ${sayGo()} when you're ready.`,3);

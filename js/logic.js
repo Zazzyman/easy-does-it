@@ -146,8 +146,8 @@ export class PaceGuard{
 export const canWatch = (limit,rest,go) => limit==null || limit-WARN_BEFORE > Math.abs(rest)+go*.5;
 
 /* ------------------------------------------------------------ the plan the therapist enters */
-export const blankPlan = () => ({by:"", who:"", date:"", arm:"", type:"", limit:"", noLimit:false, reps:"", sets:"", perDay:"", days:[], notes:""});
-const PLAN_FIELDS = ["arm","type","limit","noLimit","reps","sets","perDay","days","notes"];
+export const blankPlan = () => ({by:"", who:"", date:"", arm:"", type:"", limit:"", noLimit:false, noCam:false, reps:"", sets:"", perDay:"", days:[], notes:""});
+const PLAN_FIELDS = ["arm","type","limit","noLimit","noCam","reps","sets","perDay","days","notes"];
 export const planChanged = (a,b) => PLAN_FIELDS.some(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
 const whole = v => /^\d+$/.test(String(v).trim()) ? +v : NaN;
 export const isDay = s => /^\d{4}-\d\d-\d\d$/.test(s||"") && !isNaN(new Date(s+"T12:00"));
@@ -184,8 +184,10 @@ export function dueToday(ex,sessions,now){
 }
 
 /* ------------------------------------------------------------ pain */
+/* "Usual" is pain before sessions that went ahead. Pain logged on its own, and days stopped for pain, are left out:
+   counting them would raise "usual" after a bad day and make the app slower to stop. */
 export function usualPain(sessions){
-  const h=sessions.slice(-7).map(s=>s.pain?.before?.n).filter(n=>n!=null);
+  const h=sessions.filter(s=>s.results.length).slice(-7).map(s=>s.pain?.before?.n).filter(n=>n!=null);
   return h.length>=3 ? median(h) : null;
 }
 /* Returns a reason to stop, or null. Any one of these is enough. */
@@ -196,6 +198,9 @@ export function painStop({n,feel,usual=null,before=null}){
   if(usual!=null&&n>=usual+PAIN_JUMP) return `Pain is ${n}, and your usual lately is about ${usual}.`;
   return null;
 }
+
+/* Appointments that have passed and haven't been asked about. The plan may have changed there, so the app asks before the next exercise. */
+export const pastAppts = (appts,now) => appts.filter(a=>{ const d=new Date(`${a.date}T${a.time||"23:59"}`).getTime(); return !a.asked&&d<now&&now-d<30*864e5; });
 
 /* ------------------------------------------------------------ voice words */
 /* "stop" is let through more easily than "go": missing a stop is worse than an unneeded pause. */
@@ -213,10 +218,10 @@ export class WordGate{
 
 /* ------------------------------------------------------------ saved data */
 export const fresh = () => ({v:1,
-  setup:{side:"", agreed:0, surgeryDate:"", voiceOut:true, rate:.9, voiceName:"", voiceIn:null, pace:8, iceMinutes:"",
+  setup:{side:"", agreed:0, surgeryDate:"", voiceOut:true, rate:.9, voiceName:"", voiceIn:null, pace:8, iceMinutes:"", name:"", card:"", text:1,
     surgeon:{name:"",phone:""}, therapist:{name:"",phone:""}, family:{name:"",phone:""}},
   sling:{on:true, offBy:"", offDate:"", checked:0},
-  exercises:[], sessions:[], history:[], hold:null, meds:[], medLog:[], appts:[], milestones:[], ice:{until:0}, lastBackup:0});
+  exercises:[], sessions:[], history:[], hold:null, meds:[], medLog:[], appts:[], milestones:[], ice:{until:0}, iceLog:[], notes:[], lastBackup:0});
 
 /* Brings in a saved copy piece by piece, keeping only fields the app knows, each with the right type. */
 export function merge(saved){
@@ -237,6 +242,7 @@ export function merge(saved){
   list("meds",x=>str(x.id,x.name)&&Array.isArray(x.times)&&x.times.every(t=>str(t)));
   list("medLog",x=>str(x.id,x.day,x.time)&&typeof x.at==="number");
   list("appts",x=>str(x.id,x.date)); list("milestones",x=>str(x.id,x.what,x.date));
+  list("notes",x=>str(x.id,x.text)&&typeof x.at==="number"); list("iceLog",x=>typeof x.at==="number");
   if(saved.hold&&typeof saved.hold.at==="number"&&str(saved.hold.why)) d.hold={at:saved.hold.at, why:saved.hold.why};
   return d;
 }
