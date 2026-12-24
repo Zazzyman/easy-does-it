@@ -3,8 +3,8 @@ import {MOTIONS, WARN_BEFORE, PAIN_JUMP} from "./logic.js";
 import {db, save, newId} from "./store.js";
 import {say, chime, startEars, stopEars} from "./voice.js";
 import {openCamera, closeCamera, loadTracker, look, video, cameraOn} from "./camera.js";
-import {h, btn, head, nice} from "./dom.js";
-import {go, route, refresh} from "./app.js";
+import {h, btn, nice} from "./dom.js";
+import {route, refresh} from "./app.js";
 import {choice} from "./setup.js";
 
 /* ---- check the camera and voice, without exercising ---- */
@@ -20,13 +20,13 @@ export function framing(q){
   return "";
 }
 export function checkPage(){
-  const view=h("canvas",{class:"checkview",hidden:true}), now=h("p",{class:"big now",role:"status"},""), list=h("ul",{class:"checks"}), seen={see:null,speed:null,go:null,stop:null};
+  const view=h("canvas",{class:"checkview",hidden:true}), now=h("p",{class:"big now",role:"status"},""), list=h("ul",{class:"checks"}), card=h("section",{class:"card",hidden:true},list), seen={see:null,speed:null,go:null,stop:null};
   const row=(ok,text)=>h("li",{class:ok==null?"":ok?"yes":"no"},text), tell=t=>{ now.textContent=t; say(t,3); };
   const draw=()=>list.replaceChildren(row(seen.see,seen.see?"The camera sees you from head to hips":"The camera sees you from head to hips: not yet"),
     row(seen.speed==null?null:seen.speed>=5,seen.speed==null?"Camera speed: not checked yet":seen.speed>=10?"Camera speed: good":seen.speed>=5?"Camera speed: a little slow, but it works":"Camera speed: too slow. The app will count out loud instead."),
     row(seen.go,seen.go?"Heard “go”":"“Go”: not heard yet"),row(seen.stop,seen.stop?"Heard “stop”":"“Stop”: not heard yet")); draw();
   const camBtn=btn("Check the camera","go big wide",async()=>{
-    camBtn.disabled=true; now.textContent="Getting the camera ready."; const before=stopCheck; let on=true, good=0, last=null, first=null, t0=null, frames=0, told="", toldAt=-1e9;
+    camBtn.disabled=true; card.hidden=false; now.textContent="Getting the camera ready."; const before=stopCheck; let on=true, good=0, last=null, first=null, t0=null, frames=0, told="", toldAt=-1e9;
     stopCheck=()=>{ on=false; closeCamera(); before?.(); };
     const fail=t=>{ on=false; closeCamera(); camBtn.disabled=false; tell(t); };
     try{ await openCamera(); await loadTracker(); }catch(e){ if(on) fail(e?.name==="NotAllowedError"?"The camera is blocked. To allow it, tap the icon beside the web address, then Permissions.":"I can't reach the camera. Another app may be using it."); return; }
@@ -39,16 +39,16 @@ export function checkPage(){
         else if(why&&!seen.see&&(why!==told&&t-toldAt>2500||t-toldAt>9000)){ told=why; toldAt=t; tell(why); } }
       let went=false; const f=()=>{ if(!went){ went=true; step(); } }; requestAnimationFrame(f); setTimeout(f,80); }; step(); });
   const useVoice=h("div",{}), micBtn=btn("Check the voice words","wide",async()=>{
-    micBtn.disabled=true; now.textContent="Getting the microphone ready."; const before=stopCheck; let on=true; stopCheck=()=>{ on=false; stopEars(); before?.(); };
+    micBtn.disabled=true; card.hidden=false; now.textContent="Getting the microphone ready."; const before=stopCheck; let on=true; stopCheck=()=>{ on=false; stopEars(); before?.(); };
     const heardOne=w=>{ if(!on||seen[w]) return; seen[w]=true; draw(); chime();
       if(!seen.go||!seen.stop){ now.textContent=seen.go?"Now say “stop”.":"Now say “go”."; return; }
       now.textContent="Both words work."; stopEars(); micBtn.disabled=false;
       if(db.setup.voiceIn!==true) useVoice.replaceChildren(btn("Use my voice in exercises","go wide",()=>{ db.setup.voiceIn=true; save(); useVoice.replaceChildren(h("p",{},"Voice is on. You can change this in Voice and sound.")); })); };
     try{ await startEars(heardOne); if(!on) return stopEars(); now.textContent="Say “go”. Then say “stop”."; }
     catch(e){ console.warn(e); micBtn.disabled=false; if(on) tell("I can't reach the microphone. The big buttons always work."); } });
-  return [h("h1",{},"Check the camera and voice"),h("p",{class:"big"},"Find a good spot before you exercise. You don't need to lift your arm, and your sling can stay on."),
-    h("section",{class:"card"},head("cam","Where to put the phone"),h("ul",{},h("li",{},"Stand it on something steady, at about chest height."),h("li",{},"Put the light in front of you, not a bright window behind you."),h("li",{},"Clear the floor, so there is nothing to trip on when you step back."),h("li",{},"Step back until it can see you from your head to your hips."))),
-    view,now,h("section",{class:"card"},list),camBtn,micBtn,useVoice,h("p",{class:"soft"},"Nothing is recorded or sent.")];
+  return [h("h1",{},"Camera and voice check"),
+    h("section",{class:"card"},h("ul",{},h("li",{},"Stand the phone on something steady, at chest height."),h("li",{},"Put the light in front of you, not a bright window behind you."),h("li",{},"Clear the floor, then step back until it sees your head and hips."))),
+    view,now,card,camBtn,micBtn,useVoice,h("p",{class:"soft"},"You don't need to lift your arm, and your sling can stay on. Nothing is recorded or sent.")];
 }
 function paintView(cv,q){
   const v=video(), W=v.videoWidth, H=v.videoHeight; if(!W) return; const k=Math.min(1,900/Math.max(W,H)), w=Math.round(W*k), t=Math.round(H*k); if(cv.width!==w||cv.height!==t){ cv.width=w; cv.height=t; }
@@ -59,30 +59,31 @@ function paintView(cv,q){
 /* ---- things to ask or tell ---- */
 export const openNotes=()=>db.notes.filter(n=>!n.done);
 export function notesPage(){
-  const err=h("p",{class:"err",hidden:true,role:"alert"},"Write something first."), box=h("textarea",{id:"noteText"});
-  return [h("h1",{},"Things to ask or tell"),h("p",{class:"big"},"Write them down when you think of them. They show up in the report for your therapist."),
-    h("section",{class:"card"},h("label",{class:"field"},h("span",{},"Question or note"),h("small",{},"To talk instead of type, tap the microphone on your phone's keyboard. Your phone handles that part, not this app."),box),err,
+  const err=h("p",{class:"err",hidden:true,role:"alert"},"Write something first."), box=h("textarea",{id:"noteText","aria-label":"Question or note"});
+  return [h("h1",{},"Things to ask or tell"),
+    h("section",{class:"card"},h("label",{class:"field"},h("small",{},"For your next visit. It also goes in the report."),box),err,
       btn("Save","go big wide",()=>{ const t=box.value.trim(); if(!t){ err.hidden=false; return; } db.notes.push({id:newId(),at:Date.now(),text:t,done:false}); save(); route(); })),
-    ...[...db.notes].reverse().map(n=>h("section",{class:"card"},h("p",{class:"big quote"},n.text),h("p",{class:"soft"},nice(n.at)),h("div",{class:"row"},btn(n.done?"Answered":"Mark as answered","slim",()=>{ n.done=!n.done; save(); refresh(); },{"aria-pressed":String(!!n.done)}),btn("Delete","stop slim",()=>{ db.notes=db.notes.filter(x=>x!==n); save(); route(); }))))];
+    ...[...db.notes].reverse().map(n=>h("section",{class:"card"},h("div",{},h("p",{class:"quote"},n.text),h("p",{class:"soft"},nice(n.at))),h("div",{class:"row"},btn(n.done?"Answered":"Mark as answered","slim",()=>{ n.done=!n.done; save(); refresh(); },{"aria-pressed":String(!!n.done)}),btn("Delete","slim plain red",()=>{ db.notes=db.notes.filter(x=>x!==n); save(); route(); })))),
+    h("p",{class:"soft"},"To talk instead of type, tap the microphone on your phone's keyboard. Your phone handles that part, not this app.")];
 }
 
 /* ---- name, family note, text size ---- */
 export const applySize=()=>{ document.documentElement.dataset.size=db.setup.text; };
 export function youPage(){
   const S=db.setup, set=(k,v)=>{ S[k]=v; save(); };
-  return [h("h1",{},"Name, note and text size"),h("p",{class:"big"},"All of this stays on this device."),
+  return [h("h1",{},"Name and text size"),
     h("section",{class:"card"},choice("How big should the words be?",[[1,"Big"],[2,"Bigger"],[3,"Biggest"]],()=>S.text,v=>{ set("text",v); applySize(); })),
-    h("section",{class:"card"},h("label",{class:"field"},h("span",{},"First name"),h("small",{},"For the greeting and the report. You can leave this blank."),h("input",{type:"text",id:"youName",autocomplete:"off",value:S.name,oninput:e=>set("name",e.target.value)}))),
-    h("section",{class:"card"},h("label",{class:"field"},h("span",{},"A note to show on the Today page"),h("small",{},"Family can leave a message here. It isn't part of the report."),h("textarea",{id:"youNote",oninput:e=>set("card",e.target.value)},S.card))),
-    h("section",{class:"card"},choice("Play the short opening when the app starts?",[[true,"Yes"],[false,"No"]],()=>S.intro,v=>set("intro",v))),
-    btn("Done","go big wide",()=>go("#/today"))];
+    h("section",{class:"card"},h("label",{class:"field"},h("span",{},"First name"),h("small",{},"For the greeting and the report. You can leave this blank."),h("input",{type:"text",id:"youName",autocomplete:"off",value:S.name,oninput:e=>set("name",e.target.value)})),
+      h("label",{class:"field"},h("span",{},"A note to show on Today"),h("small",{},"Family can leave a message here. It isn't part of the report."),h("textarea",{id:"youNote",oninput:e=>set("card",e.target.value)},S.card))),
+    h("section",{class:"card"},choice("Play the short opening?",[[true,"Yes"],[false,"No"]],()=>S.intro,v=>set("intro",v))),
+    h("p",{class:"soft"},"All of this stays on this device.")];
 }
 
 /* ---- a blank plan to take to the appointment ---- */
 export function sheetPage(){
   const box=t=>h("span",{class:"box"},t), blank=()=>h("td",{},"");
   const line=(...name)=>h("tr",{},h("td",{},...name),h("td",{},box("Yes")),h("td",{},box("L"),box("R")),h("td",{},box("Passive"),box("Assisted"),box("Active")),blank(),blank(),blank(),blank(),blank(),blank());
-  return [h("div",{class:"stack noprint"},h("h1",{},"Blank plan sheet"),h("p",{class:"big"},"Print this and take it to your appointment. Your surgeon or therapist fills it in, then you copy it into Setup."),btn("Print or save as PDF","go wide",()=>window.print())),
+  return [h("div",{class:"stack noprint"},h("h1",{},"Blank sheet to print"),h("p",{},"Print this and take it to your appointment. Your surgeon or therapist fills it in, then you copy it into Setup."),btn("Print or save as PDF","go wide",()=>window.print())),
     h("article",{class:"report sheet"},h("h1",{},"Home exercise plan, for the surgeon or therapist to fill in"),h("p",{},"Name: ____________________________   Surgery date: ______________   Shoulder:  ☐ Left  ☐ Right"),
       h("p",{},"The Easy Does It app coaches only what is written here, and only the exercises marked Yes. The list is in A to Z order and is not a recommendation. Anything left blank stays locked."),
       h("div",{class:"scroll"},h("table",{},h("thead",{},h("tr",{},["Exercise","Cleared?","Arm","How the arm moves","Largest angle allowed","Repeats","Sets","Times a day","Which days","Notes to read out loud"].map(t=>h("th",{},t)))),

@@ -2,9 +2,9 @@
 import {motionOf, limitOf, median, dayKey, cap} from "./logic.js";
 import {db} from "./store.js";
 import {h, btn, head, nice, niceDay} from "./dom.js";
-import {icon} from "./icons.js";
 import {planText, unlocked} from "./app.js";
 import {openNotes} from "./extras.js";
+import {rowLink} from "./setup.js";
 
 const day=864e5, sum=a=>a.reduce((x,y)=>x+y,0);
 /* Typical reach in one session: the middle value of its camera-measured repeats. */
@@ -47,16 +47,17 @@ const painChart=(rows,H)=>lines(rows,[["before","var(--series-1)"],["after","var
 const painKey=()=>h("div",{class:"key"},h("span",{style:"--c:var(--series-1)"},"Before"),h("span",{style:"--c:var(--series-2)"},"After"));
 function reachChart(ex,rows,H){ const lim=limitOf(ex.plan), top=Math.max(lim||0,...rows.map(r=>r.v)), max=top<=45?60:top<=90?100:180, step=max===60?15:max===100?25:45, ticks=[]; for(let v=0;v<=max;v+=step) ticks.push(v);
   return lines(rows,[["v","var(--series-1)"]],{max,ticks,unit:"°",ref:lim,H,label:`${motionOf(ex).name}: estimated angle by session`},r=>[`About ${r.v}°`]); }
-const ESTIMATE="These are camera estimates and can be off by 10 to 15 degrees or more. They are a record, not a goal. Don't try to beat them.";
+const ESTIMATE="These are camera estimates and can be off by 10 to 15 degrees or more. They are a record, not a goal, so don't try to beat them.";
 
 export function progressPage(){
-  if(!db.sessions.length) return [h("h1",{},"Progress"),h("section",{class:"card"},head("chart","Nothing to show yet"),h("p",{class:"big"},"Pain, sessions and estimated movement will show here after the first session.")),h("a",{class:"btn wide",href:"#/report"},"Open the report page")];
+  const report=h("div",{class:"group"},rowLink("#/report","sheet","Report for your therapist"));
+  if(!db.sessions.length) return [h("h1",{},"Progress"),h("section",{class:"card"},h("p",{},"Pain, sessions and estimated movement show up here after the first session.")),report];
   const p=pains().slice(-30), d14=perDay(14), exs=db.exercises.map(ex=>[ex,reaches(ex.id).slice(-30)]).filter(x=>x[1].length);
-  return [h("h1",{},"Progress"),h("a",{class:"btn go big wide",href:"#/report"},icon("sheet"),"Report for your therapist"),
+  return [h("h1",{},"Progress"),report,
     p.length>0&&h("section",{class:"card"},head("pulse","Pain, 0 to 10"),painKey(),painChart(p),numbers(["Date","Before","After"],[...p].reverse().map(r=>[nice(r.at),r.before,r.after??"–"]))),
-    h("section",{class:"card"},head("cal","Sessions each day, last 14 days"),bars(d14,{max:Math.max(4,...d14.map(x=>x.n)),ticks:[...Array(Math.max(4,...d14.map(x=>x.n))+1).keys()].filter((v,_,a)=>a.length<8||v%2===0),label:"Sessions each day"},r=>[`${r.n} session${r.n===1?"":"s"}`]),numbers(["Date","Sessions"],[...d14].reverse().map(r=>[nice(r.at),r.n]))),
-    ...exs.map(([ex,rows])=>h("section",{class:"card"},head("move",motionOf(ex).name),h("p",{class:"soft"},"Estimated angle reached in a typical repeat, each session."),reachChart(ex,rows),numbers(["Date","Estimate"],[...rows].reverse().map(r=>[nice(r.at),`${r.v}°`])))),
-    exs.length>0&&h("p",{},ESTIMATE)];
+    h("section",{class:"card"},head("cal","Sessions each day"),bars(d14,{max:Math.max(4,...d14.map(x=>x.n)),ticks:[...Array(Math.max(4,...d14.map(x=>x.n))+1).keys()].filter((v,_,a)=>a.length<8||v%2===0),label:"Sessions each day"},r=>[`${r.n} session${r.n===1?"":"s"}`]),numbers(["Date","Sessions"],[...d14].reverse().map(r=>[nice(r.at),r.n]))),
+    ...exs.map(([ex,rows])=>h("section",{class:"card"},head("move",motionOf(ex).name),h("p",{class:"soft"},"Estimated angle in a typical repeat"),reachChart(ex,rows),numbers(["Date","Estimate"],[...rows].reverse().map(r=>[nice(r.at),`${r.v}°`])))),
+    exs.length>0&&h("p",{class:"soft"},ESTIMATE)];
 }
 
 export function reportPage(){

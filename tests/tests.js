@@ -118,6 +118,6 @@ export async function runTests(toPose){
     ok("wrong files are refused",!L.looksLikeBackup({v:1,profile:{},sessions:[]})&&!L.looksLikeBackup(null)&&L.looksLikeBackup(d)); ok("missing lock means locked",L.merge({exercises:[{id:"raiseFront",motion:"raiseFront",plan:good()}]}).exercises[0].locked===true); }
 
   group="Words the app says";
-  { const src=(await Promise.all(["session","app","setup","progress","warnings"].map(f=>fetch(`../js/${f}.js`).then(r=>r.text())))).join("\n"), push=/\b(a little (more|further|higher)|push (it|through|yourself)|go (further|higher|deeper)|try harder|one more set|keep going|new record|personal best|best yet|streak|faster[.!]|higher[.!]|don't give up|no pain,? no gain)\b/i; const hit=src.match(push); ok("nothing pushes him to do more",!hit,hit&&hit[0]); }
+  { const src=(await Promise.all(["session","app","setup","progress","extras","limits"].map(f=>fetch(`../js/${f}.js`).then(r=>r.text())))).join("\n"), push=/\b(a little (more|further|higher)|push (it|through|yourself)|go (further|higher|deeper)|try harder|one more set|keep going|new record|personal best|best yet|streak|faster[.!]|higher[.!]|don't give up|no pain,? no gain)\b/i; const hit=src.match(push); ok("nothing pushes him to do more",!hit,hit&&hit[0]); }
   return out;
 }

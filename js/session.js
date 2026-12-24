@@ -7,7 +7,6 @@ import {db} from "./store.js";
 import {say, hush, talking, chime, warnTone, startEars, stopEars} from "./voice.js";
 import {openCamera, closeCamera, loadTracker, look, video, cameraOn} from "./camera.js";
 import {h, btn} from "./dom.js";
-import {icon} from "./icons.js";
 import {settling, flourish} from "./scenes.js";
 import {specs, fromThem} from "./app.js";
 
@@ -87,15 +86,15 @@ async function doExercise(ex,i){
 
 const planLine=p=>`${times(p.reps)}, ${p.sets} set${+p.sets===1?"":"s"}`;
 function ready(ex,m,p,how,i){
-  const limit=limitOf(p), place=how==="count"?null:m.view==="front"?"Prop up the phone, face the screen, and step back until it sees you from head to hips.":`Prop up the phone and turn so your ${p.arm} shoulder points at the screen. It needs to see you from head to hips.`;
+  const limit=limitOf(p), place=how==="count"?null:m.view==="front"?"Prop up the phone, face the screen, and step back until it sees you from head to hips.":`Prop up the phone. Turn so your ${p.arm} shoulder points at the screen, and step back until it sees you from head to hips.`;
   return hold(done=>{
     const end=v=>{ run.goFn=null; uncover(); hush(); done(v); };
     const fig=h("canvas",{width:600,height:630,class:"readyfig","aria-hidden":"true"}); aimFigure(fig,ex);
-    cover("ready",h("div",{class:"readystage"},fig),h("h1",{},m.name),limit!=null?h("p",{class:"limitline"},icon("warn"),h("span",{},`Stay under ${limit}° ${m.angleIs}.`)):m.camera&&h("p",{},"Your therapist gave no angle limit."),
-        h("p",{class:"big"},h("strong",{},armLine(p)+". ")," "+typeLine(p.type)+"."),specs({...p,limit:"",noLimit:true},false),
+    cover("ready",h("div",{class:"readystage"},fig),h("h1",{},m.name),specs({...p,limit:"",noLimit:true},false),limit!=null?h("p",{class:"limitline"},h("span",{},`Stay under ${limit}° ${m.angleIs}.`)):m.camera&&h("p",{},"Your therapist gave no angle limit."),
+        h("p",{},h("strong",{},armLine(p)+". ")," "+typeLine(p.type)+"."),
         p.notes&&fromThem(p.notes), place&&h("p",{},place),
         how==="count"&&h("p",{},(p.noCam?"The camera is off for this one, so I'll count out loud.":"I can't see this one, so I'll count out loud.")+(limit!=null?" I can't warn you about your limit.":"")),
-      h("div",{class:"dock pair"},btn("Start","go big",()=>end("go")),btn("Skip","",()=>end("skip")),btn("Finish for now","",endNow)));
+      h("div",{class:"dock pair"},btn("Start","go big",()=>end("go")),btn("Skip","slim",()=>end("skip")),btn("Finish for now","slim",endNow)));
     run.goFn=()=>end("go");
     say(`${i?"Next":"First"}: ${m.name}. ${armLine(p)}. ${m.cue} ${planLine(p)}. ${p.type==="passive"?"Keep the arm loose, and let it be moved for you. ":""}${p.notes?"Your therapist says: "+p.notes.trim().replace(/[.\s]+$/,"")+". ":""}${place||""} ${sayGo()} when you're ready.`,3);
   });

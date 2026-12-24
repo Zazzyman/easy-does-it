@@ -10,5 +10,5 @@ export const head = (ic,title) => h("div",{class:"head"},h("span",{class:"chip"}
 export const link = (text,href) => h("a",{href,target:"_blank",rel:"noopener noreferrer"},text);
 export const nice = t => new Date(t).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
 export const niceDay = s => s ? new Date(s+"T12:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"}) : "";
-export const clock = t => new Date(t).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+export const clock = t => new Date(t).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}).replace(/\s/g,"\u00a0");
 export const clockOf = hm => { const [a,b]=hm.split(":").map(Number); return clock(new Date(2000,0,1,a,b)); };

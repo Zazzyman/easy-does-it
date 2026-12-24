@@ -10,6 +10,7 @@ A web app for doing shoulder exercises at home after rotator cuff surgery. It us
 - It never fills in a typical value. Every box in a plan starts blank, and changing a plan wipes its clearance.
 - It never asks for a bigger, faster or extra movement. It ends each set at the number that was entered.
 - It gives no advice about medicine doses, and it never guesses a milestone date.
+- It does not list symptoms or say when to get medical help. The surgeon's own discharge paperwork covers that.
 
 ## Rules it follows
 
@@ -17,16 +18,16 @@ A web app for doing shoulder exercises at home after rotator cuff surgery. It us
 - If it can't see the arm, or the camera slows down or freezes, it says so and stops counting.
 - Pain that is sharp, clearly worse than usual, or up 2 points or more stops the session. Exercises then stay paused until someone enters who said they can go on, and when.
 
-[SOURCES.md](SOURCES.md) lists the pages behind the warnings, and which rules were chosen for this app.
+[SOURCES.md](SOURCES.md) lists what was read, and which rules were chosen for this app.
 
 ## What is in it
 
-- **Today:** what is due, sling reminder, pain check, medicine times, icing timer, next appointment.
-- **Exercises:** a moving figure, a camera count, a warning before the limit, and one spoken tip at a time. Start and pause by voice or a big button.
-- **Setup:** the plan for each exercise, with who cleared it and when. There is a blank sheet to print and take to an appointment.
+- **Today:** sling, exercises and pain as cards, then short rows for medicine, the ice timer, the next appointment and questions to ask.
+- **Exercises:** name, numbers and Start on each card. Then a moving figure, a camera count, a warning before the limit, and one spoken tip at a time. Start and pause by voice or a big button.
+- **Setup:** the plan for each exercise, entered in five short steps, with who cleared it and when. There is a blank sheet to print and take to an appointment.
 - **After an appointment:** the app asks whether anything changed before the next exercise.
 - **Progress:** pain, sessions and estimated movement, with a one-page report.
-- **More:** camera and voice check, questions for the next visit, milestones, text size, backup and restore.
+- **More:** camera and voice check, medicine, appointments, questions for the next visit, milestones, text size, backup and restore.
 - **Short scenes:** an opening, a rest scene and a finish scene. The opening can be turned off, and it is skipped when the device asks for less motion.
 
 Reminders work only while the app is open on the screen. Use the phone's own alarms for anything that matters.
