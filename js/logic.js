@@ -218,7 +218,7 @@ export class WordGate{
 
 /* ------------------------------------------------------------ saved data */
 export const fresh = () => ({v:1,
-  setup:{side:"", agreed:0, surgeryDate:"", voiceOut:true, rate:.9, voiceName:"", voiceIn:null, pace:8, iceMinutes:"", name:"", card:"", text:1,
+  setup:{side:"", agreed:0, surgeryDate:"", voiceOut:true, rate:.9, voiceName:"", voiceIn:null, pace:8, iceMinutes:"", name:"", card:"", text:1, intro:true,
     surgeon:{name:"",phone:""}, therapist:{name:"",phone:""}, family:{name:"",phone:""}},
   sling:{on:true, offBy:"", offDate:"", checked:0},
   exercises:[], sessions:[], history:[], hold:null, meds:[], medLog:[], appts:[], milestones:[], ice:{until:0}, iceLog:[], notes:[], lastBackup:0});

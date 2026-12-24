@@ -6,24 +6,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#17302A">
+<meta name="theme-color" content="#0B201A">
 <!-- connect-src 'self' means this page cannot send anything, camera pictures included, to any other site. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
+<link rel="preload" href="vendor/font/atkinson-700.woff2" as="font" type="font/woff2" crossorigin>
+<script src="js/first.js"></script>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<header class="top"><strong>Easy Does It</strong><a class="btn stop slim" href="#/help">Warning signs</a></header>
+<header class="top"><a class="brand" href="#/today"><canvas width="216" height="120" aria-hidden="true"></canvas><strong>Easy Does It</strong></a><a class="signs" id="signs" href="#/help">Warning signs</a></header>
 <main id="main" tabindex="-1"><h1>Opening…</h1><p class="big">If this stays here, close the page and open it again in an up-to-date Chrome.</p><p>If you have an emergency, call <a href="tel:911">911</a>. For anything else about your shoulder, call your surgeon.</p></main>
 <nav class="tabs" aria-label="Pages">
-  <a href="#/today">Today</a><a href="#/exercises">Exercises</a><a href="#/progress">Progress</a><a href="#/more">More</a>
+  <a href="#/today" data-icon="today">Today</a><a href="#/exercises" data-icon="move">Exercises</a><a href="#/progress" data-icon="chart">Progress</a><a href="#/more" data-icon="more">More</a>
 </nav>
 
 <section id="session" hidden aria-label="Exercise session">
   <div class="stage"><canvas id="view" hidden></canvas><canvas id="bigfig" width="800" height="840" hidden></canvas><div id="mic" class="mic" hidden>Listening for “go” and “stop”</div></div>
   <div class="side">
-    <div class="readout"><div id="which"></div><div><b id="count"></b> <span id="of"></span></div></div>
+    <div class="readout"><div id="which"></div>
+      <div id="dial" class="dial empty"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="54"/><circle class="arc" cx="60" cy="60" r="54" pathLength="1"/></svg><div><b id="count"></b><span id="of"></span></div></div></div>
     <div id="level" class="level" hidden role="img" aria-label="Room left before your limit"><div class="vial"><i></i><i></i><span id="bubble"></span></div><div id="zone"></div></div>
     <div id="caption" class="caption" aria-live="polite"></div>
     <div class="controls"><button type="button" class="btn go big" id="bPause">Pause</button><button type="button" class="btn stop big" id="bHurt">That hurts</button></div>
@@ -31,6 +34,7 @@
   <div id="cover" class="cover" hidden></div>
 </section>
 <div id="alert" class="cover" hidden role="alertdialog" aria-label="Reminder"></div>
+<div id="opening" aria-hidden="true"><canvas></canvas><div class="openname"><span>Easy</span> <span>Does</span> <span>It</span></div></div>
 <!-- kept off screen rather than hidden, because some phone browsers stop updating a hidden video -->
 <video id="cam" playsinline muted aria-hidden="true" tabindex="-1"></video>
 <noscript>This app needs JavaScript turned on.</noscript>

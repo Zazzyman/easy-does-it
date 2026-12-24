@@ -3,8 +3,8 @@ import {MOTIONS, WARN_BEFORE, PAIN_JUMP} from "./logic.js";
 import {db, save, newId} from "./store.js";
 import {say, chime, startEars, stopEars} from "./voice.js";
 import {openCamera, closeCamera, loadTracker, look, video, cameraOn} from "./camera.js";
-import {h, btn, nice} from "./dom.js";
-import {go, route} from "./app.js";
+import {h, btn, head, nice} from "./dom.js";
+import {go, route, refresh} from "./app.js";
 import {choice} from "./setup.js";
 
 /* ---- check the camera and voice, without exercising ---- */
@@ -47,13 +47,13 @@ export function checkPage(){
     try{ await startEars(heardOne); if(!on) return stopEars(); now.textContent="Say “go”. Then say “stop”."; }
     catch(e){ console.warn(e); micBtn.disabled=false; if(on) tell("I can't reach the microphone. The big buttons always work."); } });
   return [h("h1",{},"Check the camera and voice"),h("p",{class:"big"},"Find a good spot before you exercise. You don't need to lift your arm, and your sling can stay on."),
-    h("section",{class:"card"},h("h2",{},"Where to put the phone"),h("ul",{},h("li",{},"Stand it on something steady, at about chest height."),h("li",{},"Put the light in front of you, not a bright window behind you."),h("li",{},"Clear the floor, so there is nothing to trip on when you step back."),h("li",{},"Step back until it can see you from your head to your hips."))),
+    h("section",{class:"card"},head("cam","Where to put the phone"),h("ul",{},h("li",{},"Stand it on something steady, at about chest height."),h("li",{},"Put the light in front of you, not a bright window behind you."),h("li",{},"Clear the floor, so there is nothing to trip on when you step back."),h("li",{},"Step back until it can see you from your head to your hips."))),
     view,now,h("section",{class:"card"},list),camBtn,micBtn,useVoice,h("p",{class:"soft"},"Nothing is recorded or sent.")];
 }
 function paintView(cv,q){
   const v=video(), W=v.videoWidth, H=v.videoHeight; if(!W) return; const k=Math.min(1,900/Math.max(W,H)), w=Math.round(W*k), t=Math.round(H*k); if(cv.width!==w||cv.height!==t){ cv.width=w; cv.height=t; }
   const c=cv.getContext("2d"); c.setTransform(-k,0,0,k,w,0); c.drawImage(v,0,0,W,H); if(!q) return;
-  for(const p of [q.nose,q.left.sh,q.right.sh,q.left.hip,q.right.hip]) if(p.ok) for(const [r,col] of [[.016,"#17302A"],[.011,"#D3E04B"]]){ c.fillStyle=col; c.beginPath(); c.arc(p.x,p.y,W*r,0,7); c.fill(); }
+  for(const p of [q.nose,q.left.sh,q.right.sh,q.left.hip,q.right.hip]) if(p.ok) for(const [r,col] of [[.018,"rgba(8,24,19,.8)"],[.013,"#FFFFFF"],[.008,"#D3E04B"]]){ c.fillStyle=col; c.beginPath(); c.arc(p.x,p.y,W*r,0,7); c.fill(); }
 }
 
 /* ---- things to ask or tell ---- */
@@ -63,7 +63,7 @@ export function notesPage(){
   return [h("h1",{},"Things to ask or tell"),h("p",{class:"big"},"Write them down when you think of them. They show up in the report for your therapist."),
     h("section",{class:"card"},h("label",{class:"field"},h("span",{},"Question or note"),h("small",{},"To talk instead of type, tap the microphone on your phone's keyboard. Your phone handles that part, not this app."),box),err,
       btn("Save","go big wide",()=>{ const t=box.value.trim(); if(!t){ err.hidden=false; return; } db.notes.push({id:newId(),at:Date.now(),text:t,done:false}); save(); route(); })),
-    ...[...db.notes].reverse().map(n=>h("section",{class:"card"},h("p",{class:"big quote"},n.text),h("p",{class:"soft"},nice(n.at)),h("div",{class:"row"},btn(n.done?"Answered":"Mark as answered","slim",()=>{ n.done=!n.done; save(); route(); },{"aria-pressed":String(!!n.done)}),btn("Delete","stop slim",()=>{ db.notes=db.notes.filter(x=>x!==n); save(); route(); }))))];
+    ...[...db.notes].reverse().map(n=>h("section",{class:"card"},h("p",{class:"big quote"},n.text),h("p",{class:"soft"},nice(n.at)),h("div",{class:"row"},btn(n.done?"Answered":"Mark as answered","slim",()=>{ n.done=!n.done; save(); refresh(); },{"aria-pressed":String(!!n.done)}),btn("Delete","stop slim",()=>{ db.notes=db.notes.filter(x=>x!==n); save(); route(); }))))];
 }
 
 /* ---- name, family note, text size ---- */
@@ -74,6 +74,7 @@ export function youPage(){
     h("section",{class:"card"},choice("How big should the words be?",[[1,"Big"],[2,"Bigger"],[3,"Biggest"]],()=>S.text,v=>{ set("text",v); applySize(); })),
     h("section",{class:"card"},h("label",{class:"field"},h("span",{},"First name"),h("small",{},"For the greeting and the report. You can leave this blank."),h("input",{type:"text",id:"youName",autocomplete:"off",value:S.name,oninput:e=>set("name",e.target.value)}))),
     h("section",{class:"card"},h("label",{class:"field"},h("span",{},"A note to show on the Today page"),h("small",{},"Family can leave a message here. It isn't part of the report."),h("textarea",{id:"youNote",oninput:e=>set("card",e.target.value)},S.card))),
+    h("section",{class:"card"},choice("Play the short opening when the app starts?",[[true,"Yes"],[false,"No"]],()=>S.intro,v=>set("intro",v))),
     btn("Done","go big wide",()=>go("#/today"))];
 }
 

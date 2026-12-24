@@ -27,6 +27,7 @@ A web app for doing shoulder exercises at home after rotator cuff surgery. It us
 - **After an appointment:** the app asks whether anything changed before the next exercise.
 - **Progress:** pain, sessions and estimated movement, with a one-page report.
 - **More:** camera and voice check, questions for the next visit, milestones, text size, backup and restore.
+- **Short scenes:** an opening, a rest scene and a finish scene. The opening can be turned off, and it is skipped when the device asks for less motion.
 
 Reminders work only while the app is open on the screen. Use the phone's own alarms for anything that matters.
 
@@ -46,7 +47,7 @@ The safety checks are at `tests/tests.html`.
 2. Change `VERSION` in `sw.js`. Devices keep the old version until this changes.
 3. If a new file was added under `js/`, `css/` or `icons/`, add it to `FILES` in `sw.js`.
 
-A device picks up the new version the second time the app is opened with a connection.
+A device that is online usually switches to the new version by itself, a few seconds after the app is opened. On a slow connection it switches the next time the app is opened. Saved information is kept.
 
 ## Included software
 

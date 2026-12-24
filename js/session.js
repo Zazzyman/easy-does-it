@@ -7,6 +7,9 @@ import {db} from "./store.js";
 import {say, hush, talking, chime, warnTone, startEars, stopEars} from "./voice.js";
 import {openCamera, closeCamera, loadTracker, look, video, cameraOn} from "./camera.js";
 import {h, btn} from "./dom.js";
+import {icon} from "./icons.js";
+import {settling, flourish} from "./scenes.js";
+import {specs, fromThem} from "./app.js";
 
 const $=id=>document.getElementById(id);
 const LOCAL=["localhost","127.0.0.1"].includes(location.hostname); // lets the tests stand in for the camera
@@ -46,7 +49,7 @@ export function aimFigure(cv,ex){ const l=limitOf(ex.plan); Object.assign(cv.dat
 const ZONES={ok:["Room to spare","ok"],near:["Far enough","near"],over:["Too far. Ease back.","over"],blind:["I can't see your arm","blind"]};
 function level(room,zone="ok"){ const el=$("level"); el.hidden=room==null; if(room==null) return;
   $("bubble").style.left=(50+30*clamp(room,-.2,1.35))+"%"; el.className="level "+ZONES[zone][1]; $("zone").textContent=ZONES[zone][0]; }
-function cover(...kids){ const c=$("cover"); c.replaceChildren(h("div",{class:"coverbox"},...kids)); c.hidden=false; c.scrollTop=0; }
+function cover(cls,...kids){ const c=$("cover"); c.hidden=true; c.replaceChildren(h("div",{class:"coverbox "+cls},...kids)); void c.offsetWidth; c.hidden=false; c.scrollTop=0; }
 const uncover=()=>{ $("cover").hidden=true; };
 const sayGo=()=>db.setup.voiceIn&&!run.noEars?"Say go, or press the green button":"Press the green button";
 export const armLine=p=>`${cap(p.arm)} arm`;
@@ -79,7 +82,7 @@ async function doExercise(ex,i){
     if(out.halt){ res.ended="limit"; await limitCover(ex,limit,i); break; }
   }
   run.skip=false; run.mark=null; level(null);
-  if(!res.ended){ res.ended="done"; chime([660,880,1047]); await speak(`${sets>1?`That's all ${sets} sets.`:"That's all of them."} Let your arm rest.`); }
+  if(!res.ended){ res.ended="done"; if(!res.sets.some(s=>s.overs)) flourish(); chime([660,880,1047]); await speak(`${sets>1?`That's all ${sets} sets.`:"That's all of them."} Let your arm rest.`); }
 }
 
 const planLine=p=>`${times(p.reps)}, ${p.sets} set${+p.sets===1?"":"s"}`;
@@ -87,26 +90,25 @@ function ready(ex,m,p,how,i){
   const limit=limitOf(p), place=how==="count"?null:m.view==="front"?"Prop up the phone, face the screen, and step back until it sees you from head to hips.":`Prop up the phone and turn so your ${p.arm} shoulder points at the screen. It needs to see you from head to hips.`;
   return hold(done=>{
     const end=v=>{ run.goFn=null; uncover(); hush(); done(v); };
-    const fig=h("canvas",{width:400,height:420,class:"readyfig","aria-hidden":"true"}); aimFigure(fig,ex);
-    cover(h("h1",{},m.name), h("div",{class:"readygrid"},fig,h("div",{class:"stack"},
-        h("p",{class:"big"},h("strong",{},armLine(p)+". ")," "+typeLine(p.type)+"."), h("p",{class:"big"},h("strong",{},planLine(p)+".")),
-        limit!=null?h("p",{class:"limitline"},`Stay under ${limit}° ${m.angleIs}.`):m.camera&&h("p",{},"Your therapist gave no angle limit."),
-        p.notes&&h("p",{class:"quote"},h("strong",{},"From your therapist: "),p.notes), place&&h("p",{},place),
-        how==="count"&&h("p",{},(p.noCam?"The camera is off for this one, so I'll count out loud.":"I can't see this one, so I'll count out loud.")+(limit!=null?" I can't warn you about your limit.":"")))),
-      h("div",{class:"dock"},btn("Start","go big",()=>end("go")),btn("Skip","",()=>end("skip")),btn("Finish for now","",endNow)));
+    const fig=h("canvas",{width:600,height:630,class:"readyfig","aria-hidden":"true"}); aimFigure(fig,ex);
+    cover("ready",h("div",{class:"readystage"},fig),h("h1",{},m.name),limit!=null?h("p",{class:"limitline"},icon("warn"),h("span",{},`Stay under ${limit}° ${m.angleIs}.`)):m.camera&&h("p",{},"Your therapist gave no angle limit."),
+        h("p",{class:"big"},h("strong",{},armLine(p)+". ")," "+typeLine(p.type)+"."),specs({...p,limit:"",noLimit:true},false),
+        p.notes&&fromThem(p.notes), place&&h("p",{},place),
+        how==="count"&&h("p",{},(p.noCam?"The camera is off for this one, so I'll count out loud.":"I can't see this one, so I'll count out loud.")+(limit!=null?" I can't warn you about your limit.":"")),
+      h("div",{class:"dock pair"},btn("Start","go big",()=>end("go")),btn("Skip","",()=>end("skip")),btn("Finish for now","",endNow)));
     run.goFn=()=>end("go");
     say(`${i?"Next":"First"}: ${m.name}. ${armLine(p)}. ${m.cue} ${planLine(p)}. ${p.type==="passive"?"Keep the arm loose, and let it be moved for you. ":""}${p.notes?"Your therapist says: "+p.notes.trim().replace(/[.\s]+$/,"")+". ":""}${place||""} ${sayGo()} when you're ready.`,3);
   });
 }
 function between(n,sets){
   return hold(done=>{ const end=v=>{ run.goFn=run.endSet=null; uncover(); hush(); done(v); }; run.goFn=()=>end("go"); run.endSet=()=>end("skip"); run.mark=null; level(null);
-    cover(h("h1",{},`Set ${n} of ${sets} done`),h("p",{class:"big"},"Rest as long as you like."),h("div",{class:"dock"},btn(`Start set ${n+1}`,"go big",()=>end("go")),btn("Leave this exercise","",()=>end("skip")),btn("That hurts","stop",hurts)));
+    cover("mid",settling({calm:true}),h("h1",{},`Set ${n} of ${sets} done`),h("p",{class:"big"},"Rest as long as you like."),h("div",{class:"dock"},btn(`Start set ${n+1}`,"go big",()=>end("go")),btn("Leave this exercise","",()=>end("skip")),btn("That hurts","stop",hurts)));
     say(`Set ${n} done. Rest as long as you like. ${sayGo()} for the next set.`,3); });
 }
 /* The camera can't be used: say why, and let the person choose. */
 function noCamera(msg){
   return hold(done=>{ const end=v=>{ uncover(); hush(); done(v); }; run.mark=null; level(null);
-    cover(h("h1",{},"The camera can't watch this one"),h("p",{class:"big"},msg),h("p",{class:"big"},"I can still count out loud, but I won't see your arm and I can't warn you about your limit."),
+    cover("",h("h1",{},"The camera can't watch this one"),h("p",{class:"big"},msg),h("p",{class:"big"},"I can still count out loud, but I won't see your arm and I can't warn you about your limit."),
       h("div",{class:"dock"},btn("Count out loud","go",()=>end("count")),btn("Skip this exercise","",()=>end("skip")),btn("Finish for now","",endNow)));
     say(msg+" I can count out loud instead, but I can't warn you about your limit.",3); });
 }
@@ -134,7 +136,7 @@ function loop(){
 function draw(){
   const cv=$("view"), box=cv.parentElement.getBoundingClientRect(), dpr=Math.min(2,devicePixelRatio||1), w=Math.round(box.width*dpr), ht=Math.round(box.height*dpr);
   if(cv.width!==w||cv.height!==ht){ cv.width=w; cv.height=ht; }
-  const c=cv.getContext("2d"); c.setTransform(1,0,0,1,0,0); c.fillStyle="#0E1F1B"; c.fillRect(0,0,w,ht);
+  const c=cv.getContext("2d"); c.setTransform(1,0,0,1,0,0); c.fillStyle="#081813"; c.fillRect(0,0,w,ht);
   const v=video(), q=run?.pose, W=q?.W||v.videoWidth, H=q?.H||v.videoHeight; if(!W) return;
   const k=Math.min(w/W,ht/H); c.setTransform(-k,0,0,k,w/2+W*k/2,ht/2-H*k/2); // mirrored, like a mirror on the wall
   if(cameraOn()&&v.readyState>=2) c.drawImage(v,0,0,W,H);
@@ -148,7 +150,8 @@ function draw(){
     line([at(u*.25),at(u*1.35)],u*.05,"rgba(255,255,255,.9)"); line([at(u*.25),at(u*1.35)],u*.03,"#B3261E",[u*.09,u*.07]);
   }
   const col=mk.zone==="over"?"#E5483F":mk.zone==="near"?"#F2A600":"#D3E04B";
-  line([s.sh,s.el,s.wr],u*.13,"rgba(14,31,27,.6)"); line([s.sh,s.el,s.wr],u*.075,col);
+  line([s.sh,s.el,s.wr],u*.14,"rgba(8,24,19,.5)"); line([s.sh,s.el,s.wr],u*.08,col);
+  for(const j of [s.sh,s.el,s.wr]) for(const [r,fill] of [[.085,"rgba(8,24,19,.75)"],[.062,"#FFFFFF"],[.036,col]]){ c.fillStyle=fill; c.beginPath(); c.arc(j.x,j.y,u*r,0,7); c.fill(); }
 }
 
 const WHY=(why,m,side)=>({
@@ -244,8 +247,8 @@ async function countedSet(m,p,limit,want){
 export function pause(msg){
   if(!run||run.over||run.paused||!$("cover").hidden) return; run.paused=true; run.tPrev=null;
   run.goFn=resume;
-  cover(h("h1",{},"Paused"),h("p",{class:"big"},msg||"Let your arm rest."),
-    h("div",{class:"dock"},btn("Carry on","go big",resume),btn("Skip this exercise","",()=>{ skipThis(); resume(); }),btn("Finish for now","",endNow),btn("That hurts","stop",()=>{ run.paused=false; hurts(); })));
+  cover("mid",settling({calm:true}),h("h1",{},"Paused"),h("p",{class:"big"},msg||"Let your arm rest."),
+    h("div",{class:"dock pair"},btn("Carry on","go big",resume),btn("Skip this exercise","",()=>{ skipThis(); resume(); }),btn("Finish for now","",endNow),btn("That hurts","stop",()=>{ run.paused=false; hurts(); })));
   say(`${msg||"Paused."} Let your arm rest. ${sayGo()} to carry on.`,3);
 }
 function skipThis(){ run.skip=true; const f=run.endSet; run.endSet=null; run.afterPause=()=>f?.({}); }
@@ -253,15 +256,15 @@ function resume(){ if(!run?.paused) return; run.paused=false; run.tPrev=null; ru
 export function hurts(){
   if(!run||run.over) return; const cur=run.results.at(-1); run.paused=true; run.goFn=null; hush(); chime([440,330]);
   if(cur&&!run.hurt.includes(cur.ex)) run.hurt.push(cur.ex);
-  cover(h("h1",{},"Stop. Let your arm rest."),h("p",{class:"big"},"Bring it down gently, with help from your other hand."),h("h2",{},"Is the pain sharp, or clearly worse than usual?"),
+  cover("",h("h1",{},"Stop. Let your arm rest."),h("p",{class:"big"},"Bring it down gently, with help from your other hand."),h("h2",{},"Is the pain sharp, or clearly worse than usual?"),
     h("div",{class:"dock"},btn("Yes","stop solid big",()=>{ run.stop="Sharp or clearly worse pain during an exercise."; endNow(); }),
-      btn("No, it has eased","",()=>cover(h("h1",{},"We'll leave that exercise"),h("p",{class:"big"},"It stays finished for this session."),h("div",{class:"dock"},btn("Finish for now","go big",endNow),
+      btn("No, it has eased","",()=>cover("",h("h1",{},"We'll leave that exercise"),h("p",{class:"big"},"It stays finished for this session."),h("div",{class:"dock"},btn("Finish for now","go big",endNow),
         run.list.indexOf(run.list.find(x=>x.id===cur?.ex))<run.list.length-1&&btn("Go to the next exercise","",()=>{ skipThis(); resume(); }))))));
   say("Stop. Let your arm rest. Is the pain sharp, or clearly worse than usual?",4);
 }
 function limitCover(ex,limit){
   return hold(done=>{ const end=()=>{ run.goFn=run.endSet=null; uncover(); done(); }; run.endSet=end;
-    cover(h("h1",{},"That's enough of this one"),h("p",{class:"big"},`The camera saw your arm past ${limit}° more than once, or for too long, so this exercise is finished for now.`),h("p",{class:"big"},"Tell your therapist. It's in your report."),
+    cover("",h("h1",{},"That's enough of this one"),h("p",{class:"big"},`The camera saw your arm past ${limit}° more than once, or for too long, so this exercise is finished for now.`),h("p",{class:"big"},"Tell your therapist. It's in your report."),
       h("div",{class:"dock"},btn("OK","go big",end),btn("Finish for now","",endNow),btn("That hurts","stop",hurts))); });
 }
 document.addEventListener("visibilitychange",()=>{ if(!run||run.over) return; if(document.hidden){ if($("cover").hidden) pause("The screen was off, so I paused."); } else run.relock?.(); });

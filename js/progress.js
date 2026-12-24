@@ -1,7 +1,8 @@
 /* Progress charts and the one-page report. Plain records: no scores, streaks, bests or goals. */
 import {motionOf, limitOf, median, dayKey, cap} from "./logic.js";
 import {db} from "./store.js";
-import {h, btn, nice, niceDay} from "./dom.js";
+import {h, btn, head, nice, niceDay} from "./dom.js";
+import {icon} from "./icons.js";
 import {planText, unlocked} from "./app.js";
 import {openNotes} from "./extras.js";
 
@@ -17,12 +18,12 @@ const md=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric
 /* Drawn narrow on a phone and in the report, so the labels stay readable. */
 function frame(rows,{max,ticks,unit="",label,H}){
   const W=H||innerWidth<700?430:760; H=H||300; const l=58,rt=20,t=18,b=40, X=i=>rows.length<2?(l+W-rt)/2:l+16+(W-rt-l-32)*i/(rows.length-1), Y=v=>t+(H-t-b)*(1-v/max), svg=S("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":label});
-  for(const v of ticks) svg.append(S("line",{x1:l,x2:W-rt,y1:Y(v),y2:Y(v),stroke:v?"#DDE5E0":"#9FB0A8"}),S("text",{x:l-10,y:Y(v)+6,"text-anchor":"end","font-size":18,fill:"#4A5F58"},v+unit));
-  const every=Math.ceil(rows.length/(W<500?4:6)); rows.forEach((r,i)=>{ if(i%every===0) svg.append(S("text",{x:X(i),y:H-10,"text-anchor":"middle","font-size":18,fill:"#4A5F58"},md(r.at))); });
+  for(const v of ticks) svg.append(S("line",{x1:l,x2:W-rt,y1:Y(v),y2:Y(v),stroke:v?"#E1E9E4":"#9FB0A8"}),S("text",{x:l-10,y:Y(v)+6,"text-anchor":"end","font-size":18,fill:"#465C53"},v+unit));
+  const every=Math.ceil(rows.length/(W<500?4:6)); rows.forEach((r,i)=>{ if(i%every===0) svg.append(S("text",{x:X(i),y:H-10,"text-anchor":"middle","font-size":18,fill:"#465C53"},md(r.at))); });
   return {W,H,l,rt,t,b,X,Y,svg};
 }
 function hover(f,rows,words){
-  const {svg,W,H,t,b,X}=f, tip=h("div",{class:"tip",hidden:true}), cross=S("line",{y1:t,y2:H-b,stroke:"#4A5F58",visibility:"hidden"}); svg.append(cross);
+  const {svg,W,H,t,b,X}=f, tip=h("div",{class:"tip",hidden:true}), cross=S("line",{y1:t,y2:H-b,stroke:"#465C53",visibility:"hidden"}); svg.append(cross);
   const move=e=>{ const R=svg.getBoundingClientRect(), x=(e.clientX-R.left)/R.width*W; let i=0; rows.forEach((_,j)=>{ if(Math.abs(X(j)-x)<Math.abs(X(i)-x)) i=j; }); cross.setAttribute("x1",X(i)); cross.setAttribute("x2",X(i)); cross.setAttribute("visibility","visible");
     tip.hidden=false; tip.replaceChildren(h("strong",{},nice(rows[i].at)),...words(rows[i]).map(w=>h("div",{},w))); const px=X(i)/W*R.width; tip.style.left=(px>R.width/2?px-tip.offsetWidth-12:px+12)+"px"; };
   svg.addEventListener("pointermove",move); svg.addEventListener("pointerdown",move); svg.addEventListener("pointerleave",()=>{ tip.hidden=true; cross.setAttribute("visibility","hidden"); });
@@ -30,7 +31,7 @@ function hover(f,rows,words){
 }
 function lines(rows,series,opt,words){
   const f=frame(rows,opt);
-  if(opt.ref!=null) f.svg.append(S("line",{x1:f.l,x2:f.W-f.rt,y1:f.Y(opt.ref),y2:f.Y(opt.ref),stroke:"#4A5F58","stroke-width":1.5,"stroke-dasharray":"6 4"}),S("text",{x:f.W-f.rt,y:f.Y(opt.ref)-8,"text-anchor":"end","font-size":18,"font-weight":700,fill:"#17302A"},`Limit now: ${opt.ref}°`));
+  if(opt.ref!=null) f.svg.append(S("line",{x1:f.l,x2:f.W-f.rt,y1:f.Y(opt.ref),y2:f.Y(opt.ref),stroke:"#465C53","stroke-width":1.5,"stroke-dasharray":"6 4"}),S("text",{x:f.W-f.rt,y:f.Y(opt.ref)-8,"text-anchor":"end","font-size":18,"font-weight":700,fill:"#0F251E"},`Limit now: ${opt.ref}°`));
   for(const [k,col] of series){ const pts=rows.map((r,i)=>r[k]==null?null:[f.X(i),f.Y(r[k])]).filter(Boolean); f.svg.append(S("polyline",{points:pts.map(p=>p.join()).join(" "),fill:"none","stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round",style:`stroke:${col}`}));
     pts.forEach((p,i)=>{ if(rows.length<=14||i===pts.length-1) f.svg.append(S("circle",{cx:p[0],cy:p[1],r:5.5,stroke:"#fff","stroke-width":2,style:`fill:${col}`})); }); }
   return hover(f,rows,words);
@@ -49,12 +50,12 @@ function reachChart(ex,rows,H){ const lim=limitOf(ex.plan), top=Math.max(lim||0,
 const ESTIMATE="These are camera estimates and can be off by 10 to 15 degrees or more. They are a record, not a goal. Don't try to beat them.";
 
 export function progressPage(){
-  if(!db.sessions.length) return [h("h1",{},"Progress"),h("p",{class:"big"},"Pain, sessions and estimated movement will show here after the first session."),h("a",{class:"btn wide",href:"#/report"},"Open the report page")];
+  if(!db.sessions.length) return [h("h1",{},"Progress"),h("section",{class:"card"},head("chart","Nothing to show yet"),h("p",{class:"big"},"Pain, sessions and estimated movement will show here after the first session.")),h("a",{class:"btn wide",href:"#/report"},"Open the report page")];
   const p=pains().slice(-30), d14=perDay(14), exs=db.exercises.map(ex=>[ex,reaches(ex.id).slice(-30)]).filter(x=>x[1].length);
-  return [h("h1",{},"Progress"),h("a",{class:"btn go big wide",href:"#/report"},"Report for your therapist"),
-    p.length>0&&h("section",{class:"card"},h("h2",{},"Pain, 0 to 10"),painKey(),painChart(p),numbers(["Date","Before","After"],[...p].reverse().map(r=>[nice(r.at),r.before,r.after??"–"]))),
-    h("section",{class:"card"},h("h2",{},"Sessions each day, last 14 days"),bars(d14,{max:Math.max(4,...d14.map(x=>x.n)),ticks:[...Array(Math.max(4,...d14.map(x=>x.n))+1).keys()].filter((v,_,a)=>a.length<8||v%2===0),label:"Sessions each day"},r=>[`${r.n} session${r.n===1?"":"s"}`]),numbers(["Date","Sessions"],[...d14].reverse().map(r=>[nice(r.at),r.n]))),
-    ...exs.map(([ex,rows])=>h("section",{class:"card"},h("h2",{},motionOf(ex).name),h("p",{class:"soft"},"Estimated angle reached in a typical repeat, each session."),reachChart(ex,rows),numbers(["Date","Estimate"],[...rows].reverse().map(r=>[nice(r.at),`${r.v}°`])))),
+  return [h("h1",{},"Progress"),h("a",{class:"btn go big wide",href:"#/report"},icon("sheet"),"Report for your therapist"),
+    p.length>0&&h("section",{class:"card"},head("pulse","Pain, 0 to 10"),painKey(),painChart(p),numbers(["Date","Before","After"],[...p].reverse().map(r=>[nice(r.at),r.before,r.after??"–"]))),
+    h("section",{class:"card"},head("cal","Sessions each day, last 14 days"),bars(d14,{max:Math.max(4,...d14.map(x=>x.n)),ticks:[...Array(Math.max(4,...d14.map(x=>x.n))+1).keys()].filter((v,_,a)=>a.length<8||v%2===0),label:"Sessions each day"},r=>[`${r.n} session${r.n===1?"":"s"}`]),numbers(["Date","Sessions"],[...d14].reverse().map(r=>[nice(r.at),r.n]))),
+    ...exs.map(([ex,rows])=>h("section",{class:"card"},head("move",motionOf(ex).name),h("p",{class:"soft"},"Estimated angle reached in a typical repeat, each session."),reachChart(ex,rows),numbers(["Date","Estimate"],[...rows].reverse().map(r=>[nice(r.at),`${r.v}°`])))),
     exs.length>0&&h("p",{},ESTIMATE)];
 }
 
