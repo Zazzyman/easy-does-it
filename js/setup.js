@@ -1,4 +1,4 @@
-/* Setup for him and his therapist, plus medicine times, appointments, milestones, sound and backup.
+/* Setup, to fill in with a therapist, plus medicine times, appointments, milestones, sound and backup.
    Every medical field starts blank. Nothing here offers a typical value. */
 import {MOTIONS, motionOf, blankPlan, planProblems, planChanged, isUnlocked, limitOf, isDay, cap, merge, fresh, looksLikeBackup, dayKey, calendarFile, WARN_BEFORE} from "./logic.js";
 import {db, save, note, newId, backup, replace, download} from "./store.js";
@@ -63,7 +63,7 @@ function planLines(m,d){
     ["Cleared by",`${d.by==="surgeon"?"Surgeon":"Physical therapist"}${d.who.trim()?" "+d.who.trim():""}, ${niceDay(d.date)}`]];
 }
 const linesList=rows=>h("dl",{class:"facts"},rows.map(([a,b])=>[h("dt",{},a),h("dd",{class:"quote"},b)]));
-let draft=null; // what is being typed, kept while he moves between the steps, and saved only at the very end
+let draft=null; // what is being typed, kept while moving between the steps, and saved only at the very end
 export function planPage(id,step){
   const old=db.exercises.find(x=>x.id===id), m=old?motionOf(old):MOTIONS.find(x=>x.id===id); if(!m) return setupPage();
   if(step){ if(draft?.id===id) return planStep(m,step); history.replaceState(null,"","#/plan/"+id); } // opened again partway: start from the page about it

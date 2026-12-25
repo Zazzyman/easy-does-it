@@ -1,5 +1,5 @@
 /* Pages, the pain check before and after, and reminders while the app is open. */
-import {motionOf, isUnlocked, limitOf, dueToday, dayKey, usualPain, painStop, other, pastAppts, cap} from "./logic.js";
+import {motionOf, isUnlocked, limitOf, dueToday, dayKey, usualPain, painStop, other, pastAppts, nextAppt, nearDay, cap} from "./logic.js";
 import {db, save, saveFailed, note, keepData} from "./store.js";
 import {say, hush, alarm} from "./voice.js";
 import {h, btn, head, nice, niceDay, clock, clockOf} from "./dom.js";
@@ -27,7 +27,7 @@ let stay=false; // true while the same page is only being brought up to date
 export const paint = (...kids) => { const b=document.body; delete b.dataset.page; delete b.dataset.step; setBack(null); main.replaceChildren(...kids.flat(3).filter(Boolean)); main.classList.remove("enter"); if(stay) return; scrollTo(0,0); void main.offsetWidth; main.classList.add("enter"); };
 /* A question or a form gets the whole screen: the menu is put away, so it can never cover a button. */
 export const ask = (back,...kids) => { paint(...kids); document.body.dataset.step=""; setBack(back); };
-/* After a small tap, such as marking a medicine, the page stays where he was reading. */
+/* After a small tap, such as marking a medicine, the page stays where it was. */
 export const refresh = () => { const y=scrollY; stay=true; try{ route(); }finally{ stay=false; } scrollTo(0,y); };
 export const go = hash => { if(location.hash===hash) route(); else location.hash=hash; };
 export function callButtons(){
@@ -38,7 +38,7 @@ export function planText(ex){ const p=ex.plan, l=limitOf(p); return `${armLine(p
 /* ---------------------------------------------------------------- routes */
 const PAGES={today:todayPage, exercises:exercisesPage, about:aboutPage, okay:okayPage, pain:painPage, ice:icePage, more:setup.more, setup:setup.setupPage, surgery:setup.surgeryPage, phones:setup.phonesPage, own:setup.ownPage, plan:setup.planPage, meds:setup.medsPage, milestones:setup.milestonesPage,
   appts:setup.apptsPage, sling:setup.slingPage, sound:setup.soundPage, backup:setup.backupPage, check:extras.checkPage, notes:extras.notesPage, you:extras.youPage, sheet:extras.sheetPage, progress:progress.progressPage, report:progress.reportPage};
-/* The way back: where he came from, or the page above this one if the app was opened here. */
+/* The way back: the page before, or the page above this one if the app was opened here. */
 const TABS=["today","exercises","progress","more"], ABOVE={surgery:"setup",phones:"setup",own:"setup",plan:"setup",report:"progress",okay:"today",pain:"today",ice:"today"};
 let trail=[];
 function follow(name){ const at=trail.indexOf(location.hash); if(TABS.includes(name)) trail=["#/"+name]; else if(at>=0) trail.length=at+1; else trail.push(location.hash); }
@@ -95,6 +95,13 @@ function afterCard(a,then){
   return h("section",{class:"card careful"},head("cal","Did they change anything?"),h("p",{},`You had an appointment on ${niceDay(a.date)}${a.who?" with "+a.who:""}. If they changed an exercise, a limit or your sling, update it before you exercise again.`),
     btn("Something changed","go wide",()=>{ done("something"); go("#/setup"); say("Update what changed before you exercise again.",3); }),btn("Nothing changed","wide",()=>{ done("nothing"); then(); }));
 }
+/* The day before a visit and on the day: when it is, what to ask, and the report to show them. */
+function visitCard(a,when){
+  const notes=extras.openNotes().map(n=>n.text), more=notes.length-3;
+  return h("section",{class:"card"},head("cal","Visit "+when),h("p",{},h("strong",{},[a.time&&clockOf(a.time),a.who,a.where].filter(Boolean).join(", ")||niceDay(a.date))),
+    notes.length>0&&h("div",{class:"stack tight"},h("p",{class:"soft"},"To ask or tell"),h("ul",{},notes.slice(0,3).map(t=>h("li",{},t)),more>0&&h("li",{},`${more} more on your list`))),
+    db.sessions.length>0&&h("a",{class:"btn wide",href:"#/report"},"Report to show them"),!notes.length&&h("a",{class:"btn plain wide",href:"#/notes"},"Write down a question"));
+}
 function painLine(){ const s=db.sessions.filter(s=>s.pain?.before).at(-1); if(!s) return "Log it any time. It goes on your chart."; const a=s.pain.after||s.pain.before; return `Last answer: ${a.n} out of 10, ${dayKey(s.at)===today()?"today":nice(s.at)}.`; }
 function painPage(){
   askPain("before",(n,feel)=>{ const why=painStop({n,feel,usual:usualPain(db.sessions)}); db.sessions.push({at:Date.now(),mins:0,check:true,results:[],pain:{before:{n,feel},after:null,during:null}}); save(); if(why&&!db.hold) return stopFor(why);
@@ -130,14 +137,14 @@ function medsLine(meds){
 function todayPage(){
   const hr=new Date().getHours(), hi=(hr<12?"Good morning":hr<18?"Good afternoon":"Good evening")+(db.setup.name.trim()?", "+db.setup.name.trim():""), now=Date.now(), d=today();
   const open=unlocked(), due=open.map(ex=>({ex,...dueToday(ex,db.sessions,now)})), left=due.filter(x=>x.due), meds=doses(), notes=extras.openNotes().length, icing=db.ice.until-now;
-  const appt=db.appts.filter(a=>a.date>=d).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0], ms=db.milestones.filter(m=>!m.done).sort((a,b)=>a.date.localeCompare(b.date)), next=ms.find(m=>m.date>d);
+  const appt=nextAppt(db.appts,now), when=appt&&nearDay(appt.date,now), ms=db.milestones.filter(m=>!m.done).sort((a,b)=>a.date.localeCompare(b.date)), next=ms.find(m=>m.date>d);
   const lines=[hi+".",db.setup.card.trim()&&"A note for you: "+db.setup.card.trim(),db.hold?"Exercises are paused. Call your surgeon or therapist.":!open.length?"All exercises are locked.":left.length?`Exercises left today: ${left.map(x=>`${motionOf(x.ex).name}, ${x.of-x.done} more time${x.of-x.done===1?"":"s"}`).join(". ")}.`:"No more exercises due today.",
-    db.sling.on?"Keep your sling on, unless you were told to take it off.":"",...meds.filter(x=>!x.log).map(x=>`Medicine at ${clockOf(x.time)}: ${x.m.name}.`),appt?`Next appointment: ${niceDay(appt.date)}${appt.time?" at "+clockOf(appt.time):""}${appt.who?", "+appt.who:""}.`:""];
+    db.sling.on?"Keep your sling on, unless you were told to take it off.":"",...meds.filter(x=>!x.log).map(x=>`Medicine at ${clockOf(x.time)}: ${x.m.name}.`),appt?`Next appointment: ${niceDay(appt.date)}${appt.time?" at "+clockOf(appt.time):""}${appt.who?", "+appt.who:""}.`:"",when&&notes?`You wrote down ${notes} thing${notes===1?"":"s"} to ask or tell.`:""];
   const night=hr<5||hr>=18, height=night?19:21; // where the sun or moon sits
   return [h("section",{class:"sky "+(night?"dusk":hr<10?"dawn":"noon"),style:`--y:${height}%`},h("i",{class:"orb"}),h("i",{class:"hill"}),h("i",{class:"hill"}),h("h1",{},hi.split(/(?<=,) /).flatMap((t,i)=>[i?" ":"",h("span",{},t)])),h("div",{class:"row"},h("p",{class:"date"},nice(now)),btn([icon("speak"),"Read to me"],"slim",()=>say(lines.filter(Boolean).join(" "),3)))),
     saveFailed&&h("section",{class:"card alert"},head("warn","Nothing is being saved"),h("p",{},"This browser is blocking storage. Open the app in Chrome, not in a private or incognito tab.")),
     db.setup.card.trim()&&h("section",{class:"card note"},h("span",{class:"chip"},icon("heart")),h("p",{class:"quote"},db.setup.card.trim())),
-    db.hold&&holdCard(), slingCard(), ...pastAppts(db.appts,now).map(a=>afterCard(a,refresh)),
+    db.hold&&holdCard(), slingCard(), ...pastAppts(db.appts,now).map(a=>afterCard(a,refresh)), when&&visitCard(appt,when),
     ...ms.filter(m=>m.date<=d).map(m=>h("section",{class:"card careful"},head("flag",m.what),h("p",{},`Your ${m.by||"surgeon"} gave ${niceDay(m.date)} for this. Check with them before you change anything.`),h("a",{class:"btn wide",href:"#/milestones"},"Open milestones"))),
     h("section",{class:"card"},head("move","Exercises"),
       !open.length?h("div",{class:"stack"},h("p",{},"Each one opens after your surgeon or therapist clears it."),h("a",{class:"btn wide",href:"#/setup"},"Enter what they cleared"))
@@ -146,7 +153,7 @@ function todayPage(){
     h("section",{class:"card"},head("pulse","Pain"),h("p",{},painLine()),h("a",{class:"btn wide",href:"#/pain"},"Log my pain")),
     h("div",{class:"group"},setup.rowLink("#/meds","pill","Medicine",medsLine(meds)),
       setup.rowLink("#/ice","ice","Ice timer",icing>0?h("b",{class:"now",id:"iceLeft"},mmss(icing)):iced()?icedText():db.setup.iceMinutes?`${db.setup.iceMinutes} minutes`:"Not set yet"),
-      setup.rowLink("#/appts","cal","Next appointment",appt?nice(appt.date+"T12:00")+(appt.time?", "+clockOf(appt.time):""):"None added"),
+      !when&&setup.rowLink("#/appts","cal","Next appointment",appt?nice(appt.date+"T12:00")+(appt.time?", "+clockOf(appt.time):""):"None added"),
       setup.rowLink("#/notes","ask","Things to ask or tell",notes?`${notes} written down`:"Write one down"),
       next&&setup.rowLink("#/milestones","flag",next.what,nice(next.date+"T12:00")),
       db.sessions.length>0&&now-db.lastBackup>14*864e5&&setup.rowLink("#/backup","save","Make a backup","Phones can erase saved data"))];

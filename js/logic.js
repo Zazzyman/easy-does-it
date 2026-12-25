@@ -200,7 +200,11 @@ export function painStop({n,feel,usual=null,before=null}){
 }
 
 /* Appointments that have passed and haven't been asked about. The plan may have changed there, so the app asks before the next exercise. */
-export const pastAppts = (appts,now) => appts.filter(a=>{ const d=new Date(`${a.date}T${a.time||"23:59"}`).getTime(); return !a.asked&&d<now&&now-d<30*864e5; });
+const apptAt = a => new Date(`${a.date}T${a.time||"23:59"}`).getTime();
+export const pastAppts = (appts,now) => appts.filter(a=>{ const d=apptAt(a); return !a.asked&&d<now&&now-d<30*864e5; });
+export const nextAppt = (appts,now) => appts.filter(a=>apptAt(a)>=now).sort((a,b)=>apptAt(a)-apptAt(b))[0];
+/* "today", "tomorrow", or nothing when it is further away */
+export function nearDay(date,now){ const t=new Date(now); if(date===dayKey(t)) return "today"; t.setDate(t.getDate()+1); return date===dayKey(t)?"tomorrow":""; }
 
 /* ------------------------------------------------------------ voice words */
 /* "stop" is let through more easily than "go": missing a stop is worse than an unneeded pause. */
