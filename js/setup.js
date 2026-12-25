@@ -1,7 +1,7 @@
 /* Setup for him and his therapist, plus medicine times, appointments, milestones, sound and backup.
    Every medical field starts blank. Nothing here offers a typical value. */
-import {MOTIONS, motionOf, blankPlan, planProblems, planChanged, isUnlocked, limitOf, isDay, cap, merge, fresh, looksLikeBackup, dayKey, WARN_BEFORE} from "./logic.js";
-import {db, save, note, newId, backup, replace} from "./store.js";
+import {MOTIONS, motionOf, blankPlan, planProblems, planChanged, isUnlocked, limitOf, isDay, cap, merge, fresh, looksLikeBackup, dayKey, calendarFile, WARN_BEFORE} from "./logic.js";
+import {db, save, note, newId, backup, replace, download} from "./store.js";
 import {say, voices} from "./voice.js";
 import {h, btn, head, nice, niceDay, clockOf} from "./dom.js";
 import {icon} from "./icons.js";
@@ -21,13 +21,12 @@ const num=(obj,k,id,after)=>text(obj,k,{class:"num",inputmode:"numeric",id},afte
 const errors=()=>h("div",{class:"stack tight",role:"alert"});
 function showErrors(box,list){ box.replaceChildren(...list.map(t=>h("p",{class:"err"},t))); if(list.length){ box.scrollIntoView({block:"nearest"}); say(list[0],3); } return !list.length; }
 /* Deleting always takes a second tap. */
-function twice(label,sure,fn){ let armed=false; const b=btn(label,"slim plain red",()=>{ if(armed) return fn(); armed=true; b.textContent=sure; b.classList.add("solid"); setTimeout(()=>{ armed=false; b.textContent=label; b.classList.remove("solid"); },5000); }); return b; }
+export function twice(label,sure,fn){ let armed=false; const b=btn(label,"slim plain red",()=>{ if(armed) return fn(); armed=true; b.textContent=sure; b.classList.add("solid"); setTimeout(()=>{ armed=false; b.textContent=label; b.classList.remove("solid"); },5000); }); return b; }
 
 /* ---- more ---- */
 export const rowLink=(href,ic,t,sub)=>h("a",{class:"card link",href},h("span",{class:"chip"},icon(ic)),h("span",{class:"words"},h("strong",{},t),sub&&h("span",{class:"soft"},sub)));
-const LISTS=[["Exercises",[["#/setup","setup","Setup"],["#/sheet","sheet","Blank sheet to print"],["#/check","cam","Check the camera"]]],
-  ["Every day",[["#/notes","ask","Things to ask or tell"],["#/meds","pill","Medicine"],["#/ice","ice","Ice timer"],["#/appts","cal","Appointments"],["#/sling","sling","Sling"],["#/milestones","flag","Milestones"]]],
-  ["This app",[["#/you","size","Name and text size"],["#/sound","speak","Voice and sound"],["#/backup","save","Backup"],["#/about","info","What this app can't do"]]]];
+const LISTS=[["Every day",[["#/notes","ask","Things to ask or tell"],["#/meds","pill","Medicine"],["#/ice","ice","Ice timer"],["#/appts","cal","Appointments"],["#/sling","sling","Sling"],["#/milestones","flag","Milestones"]]],
+  ["This app",[["#/setup","setup","Setup"],["#/check","cam","Check the camera"],["#/you","size","Name and text size"],["#/sound","speak","Voice and sound"],["#/backup","save","Backup"],["#/about","info","What this app can't do"]]]];
 export const more = () => [h("h1",{},"More"),install&&h("section",{class:"card"},head("home","Put it on your home screen"),h("p",{},"It opens like any other app, and the phone is less likely to erase what you saved."),btn("Add to home screen","go wide",()=>install?.prompt())),
   ...LISTS.flatMap(([t,rows])=>[h("h2",{class:"grouphead"},t),h("div",{class:"group"},rows.map(r=>rowLink(...r)))])];
 
@@ -121,35 +120,39 @@ export function slingPage(part){
 
 /* ---- medicine ---- */
 export function medsPage(part){
-  if(part==="add") return addMed();
+  const old=db.meds.find(m=>m.id===part); if(part==="add"||old) return medForm(old);
   const all=[...new Set(db.meds.flatMap(m=>m.times))].sort(), needed=db.meds.filter(m=>!m.times.length), due=doses();
   return [h("h1",{},"Medicine"),
-    db.meds.length?h("section",{class:"card divided"},due.map(doseRow),needed.map(needRow)):h("p",{},"Add a medicine, and the app reminds you while it's open."),
+    db.meds.length?h("section",{class:"card divided"},due.map(doseRow),needed.map(needRow),h("p",{class:"soft"},"If you missed one, follow the label or ask your pharmacist. The app can't tell you when it's safe to take more.")):h("p",{},"Add a medicine, and the app reminds you while it's open."),
     h("a",{class:"btn wide "+(db.meds.length?"":"go big"),href:"#/meds/add"},"Add a medicine"),
-    db.meds.length>0&&h("details",{class:"card"},h("summary",{},"All my medicines"),h("div",{class:"stack divided"},db.meds.map(m=>h("div",{class:"dose"},h("div",{},h("strong",{},m.name),h("p",{class:"soft"},m.times.length?m.times.map(clockOf).join(", "):"Only when needed")),twice("Delete","Tap again",()=>{ db.meds=db.meds.filter(x=>x!==m); save(); route(); }))))),
-    h("details",{class:"card"},h("summary",{},"Set phone alarms too"),h("div",{class:"stack"},h("p",{},"This app can only remind you while it's open on the screen. For a reminder you can count on, set an alarm in the phone's Clock too. You can say:"),...(all.length?all.map(t=>`“Hey Google, set an alarm for ${clockOf(t)} every day.”`):["“Hey Google, set an alarm.”"]).map(t=>h("p",{},h("strong",{},t))))),
-    h("p",{class:"soft"},"The app only reminds you. It gives no advice about doses.")];
+    db.meds.length>0&&h("details",{class:"card"},h("summary",{},"Change a medicine"),h("div",{class:"stack"},db.meds.map(m=>h("a",{class:"btn wide",href:"#/meds/"+m.id},m.name)))),
+    h("details",{class:"card"},h("summary",{},"Set phone alarms too"),h("div",{class:"stack"},h("p",{},"This app can only remind you while it's open on the screen. For a reminder you can count on, set an alarm in the phone's Clock too. You can say:"),...(all.length?all.map(t=>`“Hey Google, set an alarm for ${clockOf(t)} every day.”`):["“Hey Google, set an alarm.”"]).map(t=>h("p",{},h("strong",{},t)))))]; 
 }
-function addMed(){
-  const d={name:"",note:"",times:[""],need:false}, err=errors(), times=h("div",{class:"stack"}), draw=()=>times.replaceChildren(...d.times.map((t,i)=>field(d.times.length>1?`Time ${i+1}`:"Time",h("input",{type:"time",id:"medTime"+i,value:t,onchange:e=>d.times[i]=e.target.value}))),btn("Add another time","slim plain",()=>{ d.times.push(""); draw(); })); draw();
-  ask(goUp,h("h1",{},"Add a medicine"),h("section",{class:"card"},field("Name on the label",text(d,"name",{id:"medName"})),choice("When do you take it?",[[false,"At set times"],[true,"When needed"]],()=>d.need,v=>{ d.need=v; times.hidden=v; }),times,field("Note from the label",text(d,"note",{id:"medNote"}),"You can leave this blank.")),
-    h("div",{class:"dock"},err,btn("Save","go big",()=>{ const t=d.need?[]:d.times.filter(Boolean); if(!showErrors(err,[!d.name.trim()&&"Type the name.",!d.need&&!t.length&&"Choose a time."].filter(Boolean))) return; db.meds.push({id:newId(),name:d.name.trim(),note:d.note.trim(),times:[...new Set(t)].sort()}); save(); go("#/meds"); })));
+function medForm(old){
+  const d=old?{name:old.name,note:old.note||"",times:old.times.length?[...old.times]:[""],need:!old.times.length}:{name:"",note:"",times:[""],need:false}, err=errors(), times=h("div",{class:"stack"}), draw=()=>times.replaceChildren(...d.times.map((t,i)=>field(d.times.length>1?`Time ${i+1}`:"Time",h("input",{type:"time",id:"medTime"+i,value:t,onchange:e=>d.times[i]=e.target.value}))),btn("Add another time","slim plain",()=>{ d.times.push(""); draw(); })); draw(); times.hidden=d.need;
+  ask(goUp,h("h1",{},old?"Change a medicine":"Add a medicine"),h("section",{class:"card"},field("Name on the label",text(d,"name",{id:"medName"})),choice("When do you take it?",[[false,"At set times"],[true,"When needed"]],()=>d.need,v=>{ d.need=v; times.hidden=v; }),times,field("Note from the label",text(d,"note",{id:"medNote"}),"You can leave this blank.")),old&&twice("Delete this medicine","Tap again to delete",()=>{ db.meds=db.meds.filter(x=>x!==old); save(); go("#/meds"); }),
+    h("div",{class:"dock"},err,btn("Save","go big",()=>{ const t=d.need?[]:d.times.filter(Boolean); if(!showErrors(err,[!d.name.trim()&&"Type the name.",!d.need&&!t.length&&"Choose a time."].filter(Boolean))) return; const m={name:d.name.trim(),note:d.note.trim(),times:[...new Set(t)].sort()}; if(old) Object.assign(old,m); else db.meds.push({id:newId(),...m}); save(); go("#/meds"); })));
 }
 
 /* ---- appointments and milestones ---- */
 export function apptsPage(part){
-  const d={date:"",time:"",who:"",where:""}, err=errors(), list=[...db.appts].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
-  if(part!=="add") return [h("h1",{},"Appointments"),list.length?h("section",{class:"card divided"},list.map(a=>h("div",{class:"dose"},h("div",{},h("strong",{},nice(a.date+"T12:00")),a.time&&h("p",{},clockOf(a.time)),h("p",{class:"soft"},[a.who,a.where].filter(Boolean).join(", "))),twice("Delete","Tap again",()=>{ db.appts=db.appts.filter(x=>x!==a); save(); route(); })))):h("p",{},"None added yet."),h("a",{class:"btn go big wide",href:"#/appts/add"},"Add an appointment")];
-  ask(goUp,h("h1",{},"Add an appointment"),h("section",{class:"card"},field("Date",h("input",{type:"date",id:"apDate",min:today(),onchange:e=>d.date=e.target.value})),field("Time",h("input",{type:"time",id:"apTime",onchange:e=>d.time=e.target.value})),field("Who with",text(d,"who",{id:"apWho"})),field("Where",text(d,"where",{id:"apWhere"}))),
-    h("div",{class:"dock"},err,btn("Save","go big",()=>{ if(!showErrors(err,isDay(d.date)?[]:["Choose the date."])) return; db.appts.push({id:newId(),...d}); save(); go("#/appts"); })));
+  const old=db.appts.find(a=>a.id===part), d={date:"",time:"",who:"",where:"",...old}, err=errors(), list=[...db.appts].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)), next=list.filter(a=>a.date>=today()), past=list.filter(a=>a.date<today()).reverse();
+  const rows=l=>h("div",{class:"group"},l.map(a=>rowLink("#/appts/"+a.id,"cal",nice(a.date+"T12:00")+(a.time?", "+clockOf(a.time):""),[a.who,a.where].filter(Boolean).join(", "))));
+  const add=h("a",{class:"btn go big wide",href:"#/appts/add"},"Add an appointment");
+  if(part!=="add"&&!old) return [h("h1",{},"Appointments"),next.length?rows(next):h("p",{},"None coming up."),next.length>0&&h("p",{class:"soft under"},"Tap one to change it or put it in your phone's calendar."),add,past.length>0&&h("h2",{class:"grouphead"},"Earlier"),past.length>0&&rows(past)];
+  const ready=()=>showErrors(err,isDay(d.date)?[]:["Choose the date."]);
+  ask(goUp,h("h1",{},old?"Appointment":"Add an appointment"),h("section",{class:"card"},field("Date",h("input",{type:"date",id:"apDate",min:old?null:today(),value:d.date,onchange:e=>d.date=e.target.value})),field("Time",h("input",{type:"time",id:"apTime",value:d.time,onchange:e=>d.time=e.target.value})),field("Who with",text(d,"who",{id:"apWho"})),field("Where",text(d,"where",{id:"apWhere"}))),
+    old&&btn([icon("cal"),"Add to my phone's calendar"],"wide",()=>{ if(ready()) download("appointment.ics",calendarFile(d),"text/calendar"); }),
+    old&&twice("Delete this appointment","Tap again to delete",()=>{ db.appts=db.appts.filter(x=>x!==old); save(); go("#/appts"); }),
+    h("div",{class:"dock"},err,btn("Save","go big",()=>{ if(!ready()) return; if(!old) db.appts.push({id:newId(),...d}); else{ if(d.date!==old.date) d.asked=false; Object.assign(old,d); } save(); go("#/appts"); })));
 }
 export function milestonesPage(part){
-  const d={what:"",date:"",by:""}, err=errors(), what=text(d,"what",{id:"msWhat"}), list=[...db.milestones].sort((a,b)=>a.date.localeCompare(b.date));
-  if(part!=="add") return [h("h1",{},"Milestones"),h("p",{},"Dates your surgeon or therapist gave you. The app never guesses one."),
-    ...list.map(m=>h("section",{class:"card"},h("div",{},h("h2",{},m.what),h("p",{},niceDay(m.date)),h("p",{class:"soft"},`Given by your ${m.by}`)),h("div",{class:"row"},btn(m.done?"Done":"Mark as done","slim",()=>{ m.done=!m.done; save(); refresh(); },{"aria-pressed":String(!!m.done)}),twice("Delete","Tap again",()=>{ db.milestones=db.milestones.filter(x=>x!==m); save(); route(); })))),
+  const old=db.milestones.find(m=>m.id===part), d={what:"",date:"",by:"",...old}, err=errors(), what=text(d,"what",{id:"msWhat"}), list=[...db.milestones].sort((a,b)=>a.date.localeCompare(b.date));
+  if(part!=="add"&&!old) return [h("h1",{},"Milestones"),h("p",{},"Dates your surgeon or therapist gave you. The app never guesses one."),
+    ...list.map(m=>h("section",{class:"card"},h("div",{},h("h2",{},m.what),h("p",{},niceDay(m.date)),h("p",{class:"soft"},`Given by your ${m.by}`)),h("div",{class:"row"},btn(m.done?"Done":"Mark as done","slim",()=>{ m.done=!m.done; save(); refresh(); },{"aria-pressed":String(!!m.done)}),h("a",{class:"btn slim plain",href:"#/milestones/"+m.id},"Change")))),
     h("a",{class:"btn go big wide",href:"#/milestones/add"},"Add a milestone")];
-  ask(goUp,h("h1",{},"Add a milestone"),h("section",{class:"card"},field("What is it?",what),btn("Sling comes off","slim",()=>{ d.what=what.value="Sling comes off"; }),field("The date they gave",h("input",{type:"date",id:"msDate",onchange:e=>d.date=e.target.value})),choice("Who gave it?",[["surgeon","Surgeon"],["therapist","Physical therapist"]],()=>d.by,v=>d.by=v)),
-    h("div",{class:"dock"},err,btn("Save","go big",()=>{ if(!showErrors(err,[!d.what.trim()&&"Type what it is.",!isDay(d.date)&&"Enter the date they gave.",!d.by&&"Choose who gave the date."].filter(Boolean))) return; db.milestones.push({id:newId(),what:d.what.trim(),date:d.date,by:d.by,done:false}); save(); go("#/milestones"); })));
+  ask(goUp,h("h1",{},old?"Change a milestone":"Add a milestone"),h("section",{class:"card"},field("What is it?",what),!old&&btn("Sling comes off","slim",()=>{ d.what=what.value="Sling comes off"; }),field("The date they gave",h("input",{type:"date",id:"msDate",value:d.date,onchange:e=>d.date=e.target.value})),choice("Who gave it?",[["surgeon","Surgeon"],["therapist","Physical therapist"]],()=>d.by,v=>d.by=v)),old&&twice("Delete this milestone","Tap again to delete",()=>{ db.milestones=db.milestones.filter(x=>x!==old); save(); go("#/milestones"); }),
+    h("div",{class:"dock"},err,btn("Save","go big",()=>{ if(!showErrors(err,[!d.what.trim()&&"Type what it is.",!isDay(d.date)&&"Enter the date they gave.",!d.by&&"Choose who gave the date."].filter(Boolean))) return; const m={what:d.what.trim(),date:d.date,by:d.by}; if(old) Object.assign(old,m); else db.milestones.push({id:newId(),...m,done:false}); save(); go("#/milestones"); })));
 }
 
 /* ---- voice and sound ---- */

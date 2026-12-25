@@ -40,7 +40,7 @@ function bars(rows,opt,words){
   const f=frame(rows,opt), w=Math.min(24,(f.W-f.l-f.rt)/rows.length*.6);
   rows.forEach((r,i)=>{ if(!r.n) return; const x=f.X(i)-w/2,y=f.Y(r.n),y0=f.Y(0); f.svg.append(S("path",{d:`M${x},${y0}V${y+4}q0,-4 4,-4h${w-8}q4,0 4,4V${y0}Z`,style:"fill:var(--series-1)"})); }); return hover(f,rows,words);
 }
-const table=(head,rows)=>h("div",{class:"scroll"},h("table",{},h("thead",{},h("tr",{},head.map(t=>h("th",{},t)))),h("tbody",{},rows.map(r=>h("tr",{},r.map(c=>h("td",{},c)))))));
+const table=(head,rows)=>h("div",{class:"scroll"},h("table",{},h("thead",{},h("tr",{},head.map(t=>h("th",{},t)))),h("tbody",{},rows.map(r=>h("tr",{},r.map((c,i)=>h("td",{"data-t":head[i]},c)))))));
 const numbers=(head,rows)=>h("details",{class:"noprint"},h("summary",{},"Show the numbers"),table(head,rows));
 
 const painChart=(rows,H)=>lines(rows,[["before","var(--series-1)"],["after","var(--series-2)"]],{max:10,ticks:[0,2,4,6,8,10],H,label:"Pain from 0 to 10, before and after each session"},r=>r.check?[`Pain: ${r.before}`,"Logged on its own"]:[`Before: ${r.before}`,`After: ${r.after??"not answered"}`]);
@@ -67,7 +67,7 @@ export function reportPage(){
     return [motionOf(ex).name,isOpen?planText(ex):"Locked",isOpen?`${cap(ex.plan.by)}${ex.plan.who?" "+ex.plan.who:""}, ${niceDay(ex.plan.date)}`:"–",isOpen?`${rs.length} of ${planned(ex)}`:String(rs.length),v.length?(v.length>1?`${v[0].v}° to ${v.at(-1).v}°`:`${v[0].v}°`):"Not measured",`${sum(sets.map(s=>s.nears))} early, ${sum(sets.map(s=>s.overs))} past limit`]; });
   const p=pains().filter(x=>x.at>=from), log=db.history.filter(x=>x.at>=from).slice(-8), charts=db.exercises.map(ex=>[ex,reaches(ex.id).filter(x=>x.at>=from)]).filter(x=>x[1].length>1).slice(0,3);
   return [h("div",{class:"row noprint"},btn("Print or save as PDF","go wide",()=>window.print())),
-    h("article",{class:"report"},h("h1",{},"Home exercise report"),h("p",{},`Name: ${S0.name.trim()||"______________________"}    ${niceDay(dayKey(from))} to ${niceDay(dayKey(now))}`),
+    h("article",{class:"report"},h("h1",{},"Home exercise report"),h("p",{class:"sides2"},h("span",{},`Name: ${S0.name.trim()||"______________________"}`),h("span",{},`${niceDay(dayKey(from))} to ${niceDay(dayKey(now))}`)),
       h("p",{},`Surgery: ${S0.side||"side not entered"} shoulder${S0.surgeryDate?", "+niceDay(S0.surgeryDate):""}. Sling mode: ${db.sling.on?"on":`off, cleared by ${db.sling.offBy} ${niceDay(db.sling.offDate)}`}.`),
       db.hold&&h("p",{class:"err"},`Exercises are paused since ${nice(db.hold.at)}: ${db.hold.why}`),
       h("h2",{},"Exercises, last 14 days"),rows.length?table(["Exercise","Plan as entered","Cleared by","Done of planned","Estimated angle","Warnings"],rows):h("p",{},"None entered."),

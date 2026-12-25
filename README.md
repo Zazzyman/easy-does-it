@@ -27,7 +27,7 @@ A web app for doing shoulder exercises at home after rotator cuff surgery. It us
 - **Setup:** the plan for each exercise, entered in five short steps, with who cleared it and when. There is a blank sheet to print and take to an appointment.
 - **After an appointment:** the app asks whether anything changed before the next exercise.
 - **Progress:** pain, sessions and estimated movement, with a one-page report.
-- **More:** camera and voice check, medicine, appointments, questions for the next visit, milestones, text size, backup and restore.
+- **More:** camera and voice check, medicine, appointments (with a file for the phone's calendar), questions for the next visit, milestones, text size, backup and restore.
 - **Short scenes:** an opening, a rest scene and a finish scene. The opening can be turned off, and it is skipped when the device asks for less motion.
 
 Reminders work only while the app is open on the screen. Use the phone's own alarms for anything that matters.

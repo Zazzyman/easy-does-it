@@ -247,3 +247,11 @@ export function merge(saved){
   return d;
 }
 export const looksLikeBackup = j => !!j && j.v===1 && !!j.setup && !!j.sling && Array.isArray(j.exercises) && Array.isArray(j.sessions);
+
+/* One appointment as a calendar file, with reminders the day before and two hours before. Times are the phone's own local time. */
+export function calendarFile(a,now=new Date()){
+  const esc=t=>String(t).replace(/[\\;,]/g,c=>"\\"+c).replace(/\s+/g," ").trim(), day=a.date.replace(/-/g,""), stamp=now.toISOString().replace(/[-:]|\.\d+/g,"");
+  const alarm=t=>["BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Appointment",`TRIGGER:${t}`,"END:VALARM"];
+  return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Easy Does It//EN","BEGIN:VEVENT",`UID:${a.id||stamp}@easy-does-it.invalid`,`DTSTAMP:${stamp}`,...(a.time?[`DTSTART:${day}T${a.time.replace(":","")}00`,"DURATION:PT1H"]:[`DTSTART;VALUE=DATE:${day}`]),
+    `SUMMARY:${esc(a.who?"Appointment with "+a.who:"Appointment")}`,...(a.where?[`LOCATION:${esc(a.where)}`]:[]),...alarm("-P1D"),...(a.time?alarm("-PT2H"):[]),"END:VEVENT","END:VCALENDAR",""].join("\r\n");
+}

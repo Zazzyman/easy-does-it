@@ -113,7 +113,7 @@ input[type=checkbox]{width:34px;height:34px;flex:none;margin:0;accent-color:var(
 .painpad .btn::after{content:"";position:absolute;left:28%;right:28%;bottom:11px;height:5px;border-radius:3px;background:var(--heat,#C9D6CF)}
 .err{color:var(--stop);font-weight:700}
 input[type=file]{font-size:19px;max-width:100%} input[type=file]::file-selector-button{display:block;font:700 22px var(--body);min-height:62px;width:100%;margin:0 0 8px;padding:10px 20px;border-radius:18px;border:1.5px solid var(--edge);background:#fff;color:var(--go-deep)}
-.checkview{width:100%;border-radius:24px;background:var(--night);box-shadow:var(--high)} .now.big:empty{display:none} .now{font-weight:700}
+.checkview{width:100%;border-radius:24px;background:var(--night);box-shadow:var(--high)} .now.big:empty{display:none} .now{font-weight:700} .dose+.now{color:var(--amber);font-size:19px}
 .checks li{padding-left:46px} .checks li::before{content:"";left:2px;top:.08em;width:27px;height:27px;border-radius:50%;background:none;border:2.5px solid var(--edge);opacity:1} .checks .yes::before{border:0;border-radius:0;background:var(--go);width:30px;height:30px} .checks .no::before{content:"!";display:grid;place-items:center;border-color:var(--stop);color:var(--stop);font-weight:700;font-size:19px;line-height:1}
 /* bigger words, picked on the Name, note and text size page */
 [data-size="2"] main,[data-size="2"] .coverbox{zoom:1.15} [data-size="3"] main,[data-size="3"] .coverbox{zoom:1.3}
@@ -172,6 +172,9 @@ input[type=file]{font-size:19px;max-width:100%} input[type=file]::file-selector-
 .scroll{overflow-x:auto} table{border-collapse:collapse;width:100%;font-size:18px;font-variant-numeric:tabular-nums} th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
 details.card{padding:4px 20px} details.card[open]{padding-bottom:20px} details>summary{min-height:56px;display:flex;align-items:center;gap:12px;font-weight:700;cursor:pointer;color:var(--go-deep);list-style:none} summary::-webkit-details-marker{display:none} summary::before{content:"";width:11px;height:11px;margin-left:4px;border:solid currentColor;border-width:3px 3px 0 0;border-radius:2px;transform:rotate(45deg);transition:transform .2s} details[open]>summary::before{transform:translateY(-3px) rotate(135deg)}
 .report{background:#fff;border-radius:24px;padding:22px;font-size:17px;line-height:1.35;gap:12px;display:flex;flex-direction:column;box-shadow:var(--lift)} .report h1{font-size:27px;letter-spacing:-.01em} .report h2{font-size:19px;letter-spacing:0} .report table{font-size:15px} .report .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.sides2{display:flex;flex-wrap:wrap;gap:2px 30px}
+@media screen and (max-width:1160px){ .report.sheet{width:1080px;zoom:var(--fit,.33);pointer-events:none} }
+@media screen and (max-width:700px){ .report td[data-t]{display:flex;gap:14px;border:0;padding:3px 0;font-size:17px} .report td[data-t]::before{content:attr(data-t);flex:0 0 7.2em;color:var(--soft)} .report td[data-t]:first-child{font-weight:700;font-size:19px} .report td[data-t]:first-child::before{content:none} .report:not(.sheet) thead{display:none} .report:not(.sheet) tr{display:block;padding:12px 0;border-top:1px solid var(--line)} }
 .report ul>li{padding-left:16px} .report ul>li::before{left:2px;top:.5em;width:6px;height:6px}
 
 /* opening and short scenes: decoration only */
@@ -201,5 +204,5 @@ html.opening{overflow:hidden} html.opening:not(.arrive) body{background:#0C241D}
 @page sheet{size:landscape;margin:9mm}
 @media print{
   @page{margin:11mm} *,*::before,*::after{animation:none!important;transition:none!important} main{zoom:1!important;opacity:1!important} .sheet{page:sheet} .report.sheet{font-size:8.5pt;gap:5px} .report.sheet table{font-size:7.5pt} .sheet td,.sheet th{border:1px solid #9FB0A8;padding:2px 5px;height:31px} body{background:#fff;padding:0;font-size:10pt} header.top,nav.tabs,.noprint,#opening,.scene{display:none!important} main{padding:0;max-width:none;display:block}
-  .report{padding:0;font-size:9.5pt;gap:7px;box-shadow:none;border-radius:0} .report h1{font-size:15pt} .report h2{font-size:11pt} .report table{font-size:8.5pt} th,td{padding:2px 8px 2px 0} .report .two{grid-template-columns:1fr 1fr}
+  .report .key{font-size:9pt} .report{padding:0;font-size:9.5pt;gap:7px;box-shadow:none;border-radius:0} .report h1{font-size:15pt} .report h2{font-size:11pt} .report table{font-size:8.5pt} th,td{padding:2px 8px 2px 0} .report .two{grid-template-columns:1fr 1fr}
 }

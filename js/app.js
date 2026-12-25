@@ -80,14 +80,14 @@ export function doseRow(x){
   const late=!x.log&&minutesNow()-minutesOf(x.time)>60, undo=()=>{ db.medLog=db.medLog.filter(l=>l!==x.log); save(); refresh(); };
   return h("div",{class:"stack tight"},h("div",{class:"dose"},h("div",{},h("strong",{},clockOf(x.time)),h("p",{},x.m.name),x.m.note&&h("p",{class:"soft quote"},x.m.note)),
       x.log?btn("Undo","slim plain",undo):btn("I've taken it","slim",()=>{ markDose(x,"taken"); refresh(); })),
-    x.log&&h("span",{class:"pill open"},`${x.log.what==="skipped"?"Skipped":"Taken"}, marked ${clock(x.log.at)}`),late&&h("p",{class:"soft"},"Not marked yet. If you missed it, follow the label or ask your pharmacist."));
+    x.log&&h("span",{class:"pill open"},`${x.log.what==="skipped"?"Skipped":"Taken"}, marked ${clock(x.log.at)}`),late&&h("b",{class:"now"},"Not marked yet"));
 }
 /* A medicine taken only when needed: the app keeps the times, and gives no view on when the next one is safe. */
 export function needRow(m){
   const last=db.medLog.filter(l=>l.id===m.id).at(-1);
   return h("div",{class:"stack tight"},h("div",{class:"dose"},h("div",{},h("strong",{},m.name),m.note&&h("p",{class:"soft quote"},m.note),h("p",{},last?`Last: ${dayKey(last.at)===today()?"today":nice(last.at)}, ${clock(last.at)}`:"Not marked yet")),
       btn("I'm taking it now","slim",()=>{ db.medLog.push({id:m.id,day:today(),time:"",at:Date.now(),what:"taken"}); save(); refresh(); })),
-    last&&Date.now()-last.at<36e5&&btn("Undo the last one","slim plain",()=>{ db.medLog=db.medLog.filter(l=>l!==last); save(); refresh(); }),h("p",{class:"soft"},"Follow the label for how often. The app can't tell you when it's safe to take more."));
+    last&&Date.now()-last.at<36e5&&btn("Undo the last one","slim plain",()=>{ db.medLog=db.medLog.filter(l=>l!==last); save(); refresh(); }));
 }
 /* After an appointment the plan may be different, so this is asked on Today and again before any exercise. */
 function afterCard(a,then){
@@ -133,7 +133,7 @@ function todayPage(){
   const appt=db.appts.filter(a=>a.date>=d).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0], ms=db.milestones.filter(m=>!m.done).sort((a,b)=>a.date.localeCompare(b.date)), next=ms.find(m=>m.date>d);
   const lines=[hi+".",db.setup.card.trim()&&"A note for you: "+db.setup.card.trim(),db.hold?"Exercises are paused. Call your surgeon or therapist.":!open.length?"All exercises are locked.":left.length?`Exercises left today: ${left.map(x=>`${motionOf(x.ex).name}, ${x.of-x.done} more time${x.of-x.done===1?"":"s"}`).join(". ")}.`:"No more exercises due today.",
     db.sling.on?"Keep your sling on, unless you were told to take it off.":"",...meds.filter(x=>!x.log).map(x=>`Medicine at ${clockOf(x.time)}: ${x.m.name}.`),appt?`Next appointment: ${niceDay(appt.date)}${appt.time?" at "+clockOf(appt.time):""}${appt.who?", "+appt.who:""}.`:""];
-  const night=hr<5||hr>=18, height=night?30:hr<10?56:hr<15?30:52; // where the sun or moon sits
+  const night=hr<5||hr>=18, height=night?19:21; // where the sun or moon sits
   return [h("section",{class:"sky "+(night?"dusk":hr<10?"dawn":"noon"),style:`--y:${height}%`},h("i",{class:"orb"}),h("i",{class:"hill"}),h("i",{class:"hill"}),h("h1",{},hi.split(/(?<=,) /).flatMap((t,i)=>[i?" ":"",h("span",{},t)])),h("div",{class:"row"},h("p",{class:"date"},nice(now)),btn([icon("speak"),"Read to me"],"slim",()=>say(lines.filter(Boolean).join(" "),3)))),
     saveFailed&&h("section",{class:"card alert"},head("warn","Nothing is being saved"),h("p",{},"This browser is blocking storage. Open the app in Chrome, not in a private or incognito tab.")),
     db.setup.card.trim()&&h("section",{class:"card note"},h("span",{class:"chip"},icon("heart")),h("p",{class:"quote"},db.setup.card.trim())),
@@ -207,7 +207,7 @@ function finished(s,r){
   const past=s.results.filter(x=>x.ended==="limit"||x.sets.some(y=>y.overs>0)).map(x=>x.name);
   const ice=+db.setup.iceMinutes>0;
   ask(null,past.length||r.broke?h("h1",{},"Done for now"):h("section",{class:"finale"},settling(),h("h1",{},"Done for now")),r.broke&&h("section",{class:"card careful"},h("p",{},"The app had a problem and stopped early. What you did was saved.")),
-    s.results.length>0&&h("section",{class:"card divided"},s.results.map(x=>{ const did=x.sets.reduce((a,y)=>a+y.reps,0), all=x.asked.reps*x.asked.sets; return h("div",{class:"donerow"},did>=all&&!past.includes(x.name)&&bigTick(),h("strong",{},x.name),h("span",{},`${did} of ${all}`)); })),
+    s.results.length>0&&h("section",{class:"card divided"},s.results.map(x=>{ const did=x.sets.reduce((a,y)=>a+y.reps,0), all=x.asked.reps*x.asked.sets; return h("div",{class:"donerow"},did>=all&&!past.includes(x.name)&&bigTick(),h("strong",{},x.name),h("span",{},`${did} of ${all}`)); }),h("div",{class:"donerow"},h("strong",{},"Pain"),h("span",{},`${s.pain.before.n} before, ${s.pain.after.n} after`))),
     past.length>0&&h("section",{class:"card careful"},h("p",{},`${past.join(" and ")}: the camera saw your arm pass the limit. Tell your therapist.`)),
     db.sling.on&&h("section",{class:"card sling"},head("sling","Put your sling back on")),
     h("div",{class:"dock pair"},ice&&btn([icon("ice"),`Ice, ${db.setup.iceMinutes} min`],"",startIce),btn([icon("ask"),"Write a note"],ice?"":"wide",()=>go("#/notes")),btn("Finish","go big",()=>go("#/today"))));

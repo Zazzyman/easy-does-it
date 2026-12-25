@@ -5,7 +5,7 @@ import {say, chime, startEars, stopEars} from "./voice.js";
 import {openCamera, closeCamera, loadTracker, look, video, cameraOn} from "./camera.js";
 import {h, btn, nice} from "./dom.js";
 import {route, refresh} from "./app.js";
-import {choice} from "./setup.js";
+import {choice, twice} from "./setup.js";
 
 /* ---- check the camera and voice, without exercising ---- */
 let stopCheck=null;
@@ -60,11 +60,13 @@ function paintView(cv,q){
 export const openNotes=()=>db.notes.filter(n=>!n.done);
 export function notesPage(){
   const err=h("p",{class:"err",hidden:true,role:"alert"},"Write something first."), box=h("textarea",{id:"noteText","aria-label":"Question or note"});
+  const one=n=>h("section",{class:"card"},h("div",{},h("p",{class:"quote"},n.text),h("p",{class:"soft"},nice(n.at))),h("div",{class:"row"},btn(n.done?"Answered":"Mark as answered","slim",()=>{ n.done=!n.done; save(); refresh(); },{"aria-pressed":String(!!n.done)}),twice("Delete","Tap again",()=>{ db.notes=db.notes.filter(x=>x!==n); save(); refresh(); })));
+  const all=[...db.notes].reverse(), old=all.filter(n=>n.done);
   return [h("h1",{},"Things to ask or tell"),
     h("section",{class:"card"},h("label",{class:"field"},h("small",{},"For your next visit. It also goes in the report."),box),err,
       btn("Save","go big wide",()=>{ const t=box.value.trim(); if(!t){ err.hidden=false; return; } db.notes.push({id:newId(),at:Date.now(),text:t,done:false}); save(); route(); })),
-    ...[...db.notes].reverse().map(n=>h("section",{class:"card"},h("div",{},h("p",{class:"quote"},n.text),h("p",{class:"soft"},nice(n.at))),h("div",{class:"row"},btn(n.done?"Answered":"Mark as answered","slim",()=>{ n.done=!n.done; save(); refresh(); },{"aria-pressed":String(!!n.done)}),btn("Delete","slim plain red",()=>{ db.notes=db.notes.filter(x=>x!==n); save(); route(); })))),
-    h("p",{class:"soft"},"To talk instead of type, tap the microphone on your phone's keyboard. Your phone handles that part, not this app.")];
+    ...all.filter(n=>!n.done).map(one), old.length>0&&h("h2",{class:"grouphead"},"Answered"), ...old.map(one),
+    h("p",{class:"soft"},"To talk instead of type, tap the microphone on your phone's keyboard.")];
 }
 
 /* ---- name, family note, text size ---- */
@@ -80,9 +82,13 @@ export function youPage(){
 }
 
 /* ---- a blank plan to take to the appointment ---- */
+/* On a phone the sheet shows as a small picture of the paper, not as a squeezed table. */
+function fitSheet(){ const s=document.querySelector(".report.sheet"); if(s) s.style.setProperty("--fit",Math.min(1,document.querySelector(".stack.noprint").clientWidth/1080)); }
+addEventListener("resize",fitSheet);
 export function sheetPage(){
   const box=t=>h("span",{class:"box"},t), blank=()=>h("td",{},"");
   const line=(...name)=>h("tr",{},h("td",{},...name),h("td",{},box("Yes")),h("td",{},box("L"),box("R")),h("td",{},box("Passive"),box("Assisted"),box("Active")),blank(),blank(),blank(),blank(),blank(),blank());
+  requestAnimationFrame(fitSheet);
   return [h("div",{class:"stack noprint"},h("h1",{},"Blank sheet to print"),h("p",{},"Print this and take it to your appointment. Your surgeon or therapist fills it in, then you copy it into Setup."),btn("Print or save as PDF","go wide",()=>window.print())),
     h("article",{class:"report sheet"},h("h1",{},"Home exercise plan, for the surgeon or therapist to fill in"),h("p",{},"Name: ____________________________   Surgery date: ______________   Shoulder:  ☐ Left  ☐ Right"),
       h("p",{},"The Easy Does It app coaches only what is written here, and only the exercises marked Yes. The list is in A to Z order and is not a recommendation. Anything left blank stays locked."),
