@@ -26,13 +26,14 @@ export function checkPage(){
     row(seen.speed==null?null:seen.speed>=5,seen.speed==null?"Camera speed: not checked yet":seen.speed>=10?"Camera speed: good":seen.speed>=5?"Camera speed: a little slow, but it works":"Camera speed: too slow. The app will count out loud instead."),
     row(seen.go,seen.go?"Heard “go”":"“Go”: not heard yet"),row(seen.stop,seen.stop?"Heard “stop”":"“Stop”: not heard yet")); draw();
   const camBtn=btn("Check the camera","go big wide",async()=>{
-    camBtn.disabled=true; card.hidden=false; now.textContent="Getting the camera ready."; const before=stopCheck; let on=true, good=0, last=null, first=null, t0=null, frames=0, told="", toldAt=-1e9;
+    camBtn.disabled=true; card.hidden=false; now.textContent="Getting the camera ready."; const before=stopCheck; let on=true, good=0, last=null, first=null, t0=null, live=null, frames=0, told="", toldAt=-1e9;
     stopCheck=()=>{ on=false; closeCamera(); before?.(); };
     const fail=t=>{ on=false; closeCamera(); camBtn.disabled=false; tell(t); };
     try{ await openCamera(); await loadTracker(); }catch(e){ if(on) fail(e?.name==="NotAllowedError"?"The camera is blocked. To allow it, tap the icon beside the web address, then Permissions.":"I can't reach the camera. Another app may be using it."); return; }
     if(!on) return closeCamera();
     view.hidden=false; view.scrollIntoView({block:"center"});
     const step=()=>{ if(!on||!cameraOn()) return; const t=performance.now(); let q; try{ q=look(t); }catch(e){ console.error(e); q=null; }
+      live??=t; if(q!==undefined) live=t; else if(t-live>4000){ view.hidden=true; return fail("The camera picture has stopped. Close any other app that uses the camera, then check again."); }
       if(q!==undefined){ paintView(view,q); first??=t; if(t0==null&&t-first>3000) t0=t; if(t0!=null) frames++; const why=framing(q), dt=last==null?0:Math.min(t-last,400); last=t; good=why?0:good+dt;
         if(seen.speed==null&&t0!=null&&t-t0>4000){ seen.speed=(frames-1)/(t-t0)*1000; draw(); }
         if(good>1500&&!seen.see){ seen.see=true; draw(); chime(); tell("I can see you from head to hips. This spot works, so remember where the phone is."); }
