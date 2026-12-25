@@ -34,10 +34,18 @@ export async function openCamera(){
 }
 export function closeCamera(){ stream?.getTracks().forEach(t=>t.stop()); stream=null; video().srcObject=null; lastV=-1; }
 
+/* The video's clock keeps running when a camera freezes, so the picture itself is checked too. A live one is never exactly the same twice. */
+const dots=document.createElement("canvas"); dots.width=48; dots.height=36; const eye=dots.getContext("2d",{willReadFrequently:true}); eye.imageSmoothingEnabled=false;
+let print=0, checkedAt=-1e9, movedAt=-1e9;
+function moving(v,now){
+  if(now-checkedAt>=150){ checkedAt=now; eye.drawImage(v,0,0,48,36); const d=eye.getImageData(0,0,48,36).data; let n=0; for(let i=0;i<d.length;i++) n=(n*31+d[i])|0; if(n!==print){ print=n; movedAt=now; } }
+  return now-movedAt<700;
+}
+
 /* Returns undefined when there is no new frame, null when nobody is in view, otherwise the body points. */
 export function look(now){
   const v=video(); if(!tracker||!stream||v.readyState<2||v.currentTime===lastV) return undefined;
-  lastV=v.currentTime; return detect(v,v.videoWidth,v.videoHeight,now);
+  lastV=v.currentTime; if(!moving(v,now)) return undefined; return detect(v,v.videoWidth,v.videoHeight,now);
 }
 export function toPose(lm,W,H){
   const g=i=>({x:lm[i].x*W, y:lm[i].y*H, z:lm[i].z, ok:(lm[i].visibility??1)>.5&&lm[i].x>-.02&&lm[i].x<1.02&&lm[i].y>-.02&&lm[i].y<1.02});
