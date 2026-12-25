@@ -49,8 +49,14 @@ export function route(){
   document.querySelectorAll("nav.tabs a").forEach(a=>a.hash==="#/"+tab?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   if((!db.setup.side||!db.setup.agreed)&&name!=="backup") return welcome();
   const kids=PAGES[name](arg,part); if(kids){ paint(kids); if(!TABS.includes(name)) setBack(goUp); } // a form draws itself, with ask()
-  document.body.dataset.page=name;
+  document.body.dataset.page=name; drawn=Date.now();
 }
+/* The app can sit open for hours or overnight. When it's looked at again, a page that shows today is brought up to date. Forms and questions are left alone. */
+let drawn=0;
+function catchUp(){ const b=document.body.dataset; if(document.hidden||busy()||!$("alert").hidden||b.step!=null||!["today","exercises","progress","meds","appts"].includes(b.page)) return; if(dayKey(drawn)!==today()) route(); else if(Date.now()-drawn>6e5) refresh(); }
+document.addEventListener("visibilitychange",catchUp); addEventListener("pageshow",catchUp);
+/* A message about a missing answer goes away once something is answered, so it doesn't sit over the choices. */
+for(const ev of ["click","input"]) main.addEventListener(ev,e=>{ if(e.target.closest(".choices,input,textarea,select")) main.querySelectorAll(".dock [role=alert]").forEach(x=>x.matches(".err")?x.hidden=true:x.replaceChildren()); },true);
 addEventListener("hashchange",()=>{ if(!busy()) route(); });
 document.addEventListener("click",e=>{ const l=e.target.closest?.('a[href^="#/"]'); if(l&&l.hash===location.hash&&!busy()) route(); }); // tapping the tab you're on still leaves a question screen
 $("bPause").onclick=()=>pause(); $("bHurt").onclick=hurts;
@@ -126,7 +132,9 @@ function icePage(){
 }
 const icedText=()=>`Iced today: ${iced()} time${iced()===1?"":"s"}`;
 const iced=()=>db.iceLog.filter(x=>dayKey(x.at)===today()).length;
-let iceLock; function startIce(){ db.ice.until=Date.now()+S0()*60000; save(); navigator.wakeLock?.request("screen").then(l=>iceLock=l,()=>{}); go("#/ice"); say(`Icing timer started. ${S0()} minutes.`,3); }
+let iceLock; const stayAwake=()=>navigator.wakeLock?.request("screen").then(l=>iceLock=l,()=>{});
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&db.ice.until>Date.now()&&!busy()) stayAwake(); }); // the phone lets go of it whenever the app is left
+function startIce(){ db.ice.until=Date.now()+S0()*60000; save(); stayAwake(); go("#/ice"); say(`Icing timer started. ${S0()} minutes.`,3); }
 const S0=()=>+db.setup.iceMinutes, iceShare=ms=>Math.min(100,Math.max(0,ms/(S0()*600||1))), mmss=ms=>{ const s=Math.ceil(ms/1000); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; };
 
 /* Everything that isn't the sling, the exercises or pain is one short line here, with its own page behind it. */
@@ -242,6 +250,7 @@ function tick(){
   const left=db.ice.until-Date.now(), el=$("iceLeft"); if(el&&left>0){ el.textContent=mmss(left); if($("iceBar")) $("iceBar").style.width=iceShare(left)+"%"; }
   if(db.ice.until&&left<=0&&!busy()&&$("alert").hidden){ db.ice.until=0; db.iceLog.push({at:Date.now()}); save(); iceLock?.release().catch(()=>{}); alarm(); say("Time's up. Take the ice off, and check your skin.",3); showAlert("ice","Take the ice off","Check your skin.",btn("OK","go big",closeAlert)); return; }
   if(busy()||!$("alert").hidden) return;
+  if(dayKey(drawn)!==today()) catchUp();
   const x=doses().find(x=>{ const late=minutesNow()-minutesOf(x.time), k=today()+x.m.id+x.time; return !x.log&&late>=0&&late<=60&&Date.now()>(snoozed[k]||0); }); if(!x) return;
   const k=today()+x.m.id+x.time; snoozed[k]=Date.now()+10*60000; alarm(); setTimeout(()=>say(`It's ${clock(Date.now())}. Medicine time: ${x.m.name}.`,3),1100);
   showAlert("pill",x.m.name,[`Set for ${clockOf(x.time)}.`,x.m.note].filter(Boolean).join(" "),btn("I've taken it","go big",()=>{ markDose(x,"taken"); closeAlert(); }),btn("Remind me in 10 minutes","",closeAlert),btn("Skip this one","",()=>{ markDose(x,"skipped"); closeAlert(); }));
