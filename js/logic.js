@@ -227,6 +227,24 @@ export const fresh = () => ({v:1,
   sling:{on:true, offBy:"", offDate:"", checked:0},
   exercises:[], sessions:[], history:[], hold:null, meds:[], medLog:[], appts:[], milestones:[], ice:{until:0}, iceLog:[], notes:[], lastBackup:0});
 
+/* The app can be open twice on one phone, in the browser and from the home screen. This takes what the other copy saved into this one,
+   piece by piece. "base" is what both started from. Records are matched by id and time, and whatever this copy changed itself is kept. */
+const alike=(a,b)=>JSON.stringify(a)===JSON.stringify(b),plain=x=>!!x&&typeof x==="object"&&!Array.isArray(x),tagOf=x=>!plain(x)||(x.id==null&&x.at==null)?null:x.id==null?`|${x.at}|${x.text??""}`:`${x.id}|${x.at??""}`,records=l=>Array.isArray(l)&&l.every(x=>tagOf(x)!=null);
+export function blend(base,mine,theirs){
+  for(const k of new Set([...Object.keys(mine),...Object.keys(theirs)])){
+    const b=base?.[k],m=mine[k],t=theirs[k]; if(alike(m,t)||alike(b,t)) continue;
+    if(plain(m)&&plain(t)) blend(plain(b)?b:{},m,t);
+    else if(records(m)&&records(t)&&(b==null||records(b))){
+      const was=new Map((b||[]).map(x=>[tagOf(x),x])),its=new Map(t.map(x=>[tagOf(x),x])),had=new Map(m.map(x=>[tagOf(x),x]));
+      for(let i=m.length-1;i>=0;i--){ const g=tagOf(m[i]); if(was.has(g)&&!its.has(g)&&alike(was.get(g),m[i])) m.splice(i,1); }
+      for(const [g,x] of its){ if(had.has(g)) blend(was.get(g)||{},had.get(g),x); else if(!was.has(g)) m.push(x); }
+      if(m.every(x=>x.at!=null)) m.sort((x,y)=>x.at-y.at);
+    }
+    else if(alike(m,b)){ if(t===undefined) delete mine[k]; else mine[k]=t; }
+  }
+  return mine;
+}
+
 /* Brings in a saved copy piece by piece, keeping only fields the app knows, each with the right type. */
 export function merge(saved){
   const d=fresh(); if(!saved||typeof saved!=="object") return d;

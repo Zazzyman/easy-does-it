@@ -117,7 +117,16 @@ export async function runTests(toPose){
     ok("comes back the same",JSON.stringify(L.merge(JSON.parse(JSON.stringify(d))))===JSON.stringify(d)); ok("rubbish is survived",[null,5,"x",[],{sessions:[1,null,{at:"x"}],exercises:[{}],setup:7,sling:{on:"no"}}].every(x=>L.merge(x).sling.on===true&&!L.merge(x).exercises.length&&!L.merge(x).sessions.length));
     ok("wrong files are refused",!L.looksLikeBackup({v:1,profile:{},sessions:[]})&&!L.looksLikeBackup(null)&&L.looksLikeBackup(d)); ok("missing lock means locked",L.merge({exercises:[{id:"raiseFront",motion:"raiseFront",plan:good()}]}).exercises[0].locked===true); }
 
+  group="Open twice at once";
+  { const at=n=>({at:n,results:[]}), base={setup:{name:"",text:1},sessions:[at(1),at(2)],notes:[{id:"a",at:1,text:"x"},{id:"b",at:2,text:"y"}],meds:[{id:"m",name:"One",note:"",times:["08:00"]}],hold:null}, copy=()=>structuredClone(base);
+    let m=copy(), t=copy(), first=m.sessions[0]; t.sessions.push(at(4)); m.sessions.push(at(5)); L.blend(base,m,t); ok("sessions from both copies, in order",m.sessions.map(x=>x.at).join()==="1,2,4,5",JSON.stringify(m.sessions)); ok("records in use stay the same objects",m.sessions[0]===first);
+    m=copy(); t=copy(); t.notes.shift(); m.notes.pop(); L.blend(base,m,t); ok("deleted in either copy stays deleted",m.notes.length===0,JSON.stringify(m.notes));
+    m=copy(); t=copy(); t.notes.shift(); m.notes[0].text="changed"; L.blend(base,m,t); ok("deleted there but changed here is kept",m.notes.length===2);
+    m=copy(); t=copy(); t.setup.name="There"; m.setup.text=2; t.meds[0].name="New"; m.meds[0].times=["09:00"]; L.blend(base,m,t); ok("settings and edits from both",m.setup.name==="There"&&m.setup.text===2&&m.meds[0].name==="New"&&m.meds[0].times.join()==="09:00",JSON.stringify(m));
+    m=copy(); t=copy(); t.hold={at:9,why:"Sharp pain"}; L.blend(base,m,t); ok("a stop made in the other copy holds here too",m.hold?.why==="Sharp pain");
+    m=copy(); t=copy(); t.setup.name="There"; m.setup.name="Here"; L.blend(base,m,t); ok("both changed the same thing: this copy's own stays",m.setup.name==="Here"); m=copy(); L.blend(base,m,copy()); ok("nothing new changes nothing",JSON.stringify(m)===JSON.stringify(base)); }
+
   group="Words the app says";
-  { const src=(await Promise.all(["session","app","setup","progress","extras","limits"].map(f=>fetch(`../js/${f}.js`).then(r=>r.text())))).join("\n"), push=/\b(a little (more|further|higher)|push (it|through|yourself)|go (further|higher|deeper)|try harder|one more set|keep going|new record|personal best|best yet|streak|faster[.!]|higher[.!]|don't give up|no pain,? no gain)\b/i; const hit=src.match(push); ok("nothing pushes him to do more",!hit,hit&&hit[0]); }
+  { const src=(await Promise.all(["session","app","setup","progress","extras","limits"].map(f=>fetch(`../js/${f}.js`).then(r=>r.text())))).join("\n"), push=/\b(a little (more|further|higher)|push (it|through|yourself)|go (further|higher|deeper)|try harder|one more set|keep going|new record|personal best|best yet|streak|faster[.!]|higher[.!]|don't give up|no pain,? no gain)\b/i; const hit=src.match(push); ok("nothing pushes anyone to do more",!hit,hit&&hit[0]); }
   return out;
 }

@@ -1,6 +1,6 @@
 /* Pages, the pain check before and after, and reminders while the app is open. */
 import {motionOf, isUnlocked, limitOf, dueToday, dayKey, usualPain, painStop, other, pastAppts, nextAppt, nearDay, cap} from "./logic.js";
-import {db, save, saveFailed, note, keepData} from "./store.js";
+import {db, save, saveFailed, note, keepData, takeIn} from "./store.js";
 import {say, hush, alarm} from "./voice.js";
 import {h, btn, head, nice, niceDay, clock, clockOf} from "./dom.js";
 import {icon} from "./icons.js";
@@ -23,8 +23,9 @@ export const aloud = (label,text) => btn([icon("speak"),label||"Read this to me"
 let backTo=null;
 const setBack=fn=>{ backTo=fn; $("back").hidden=!fn; document.querySelector(".brand").hidden=!!fn; };
 $("back").onclick=()=>backTo?.();
+let typed=false; // true once something has been typed on this page
 let stay=false; // true while the same page is only being brought up to date
-export const paint = (...kids) => { const b=document.body; delete b.dataset.page; delete b.dataset.step; setBack(null); main.replaceChildren(...kids.flat(3).filter(Boolean)); main.classList.remove("enter"); if(stay) return; scrollTo(0,0); void main.offsetWidth; main.classList.add("enter"); };
+export const paint = (...kids) => { typed=false; const b=document.body; delete b.dataset.page; delete b.dataset.step; setBack(null); main.replaceChildren(...kids.flat(3).filter(Boolean)); main.classList.remove("enter"); if(stay) return; scrollTo(0,0); void main.offsetWidth; main.classList.add("enter"); };
 /* A question or a form gets the whole screen: the menu is put away, so it can never cover a button. */
 export const ask = (back,...kids) => { paint(...kids); document.body.dataset.step=""; setBack(back); };
 /* After a small tap, such as marking a medicine, the page stays where it was. */
@@ -53,10 +54,15 @@ export function route(){
 }
 /* The app can sit open for hours or overnight. When it's looked at again, a page that shows today is brought up to date. Forms and questions are left alone. */
 let drawn=0;
-function catchUp(){ const b=document.body.dataset; if(document.hidden||busy()||!$("alert").hidden||b.step!=null||!["today","exercises","progress","meds","appts"].includes(b.page)) return; if(dayKey(drawn)!==today()) route(); else if(Date.now()-drawn>6e5) refresh(); }
-document.addEventListener("visibilitychange",catchUp); addEventListener("pageshow",catchUp);
+function catchUp(){
+  if(document.hidden||busy()) return; const b=document.body.dataset, first=!db.setup.side||!db.setup.agreed, news=takeIn();
+  if(!$("alert").hidden) return; if(first&&news) return route(); if(b.step!=null) return;
+  const live=["today","exercises","progress","meds","appts"].includes(b.page);
+  if(live&&dayKey(drawn)!==today()) route(); else if(news&&!typed||live&&Date.now()-drawn>6e5) refresh();
+}
+document.addEventListener("visibilitychange",catchUp); addEventListener("pageshow",catchUp); addEventListener("storage",catchUp);
 /* A message about a missing answer goes away once something is answered, so it doesn't sit over the choices. */
-for(const ev of ["click","input"]) main.addEventListener(ev,e=>{ if(e.target.closest(".choices,input,textarea,select")) main.querySelectorAll(".dock [role=alert]").forEach(x=>x.matches(".err")?x.hidden=true:x.replaceChildren()); },true);
+for(const ev of ["click","input"]) main.addEventListener(ev,e=>{ if(ev==="input") typed=true; if(e.target.closest(".choices,input,textarea,select")) main.querySelectorAll(".dock [role=alert]").forEach(x=>x.matches(".err")?x.hidden=true:x.replaceChildren()); },true);
 addEventListener("hashchange",()=>{ if(!busy()) route(); });
 document.addEventListener("click",e=>{ const l=e.target.closest?.('a[href^="#/"]'); if(l&&l.hash===location.hash&&!busy()) route(); }); // tapping the tab you're on still leaves a question screen
 $("bPause").onclick=()=>pause(); $("bHurt").onclick=hurts;
@@ -248,10 +254,10 @@ function showAlert(ic,title,body,...buttons){ const a=$("alert"); a.replaceChild
 const closeAlert=()=>{ $("alert").hidden=true; const b=document.body.dataset; if(!busy()&&b.step==null&&["today","ice","meds"].includes(b.page)) refresh(); };
 function tick(){
   const left=db.ice.until-Date.now(), el=$("iceLeft"); if(el&&left>0){ el.textContent=mmss(left); if($("iceBar")) $("iceBar").style.width=iceShare(left)+"%"; }
-  if(db.ice.until&&left<=0&&!busy()&&$("alert").hidden){ db.ice.until=0; db.iceLog.push({at:Date.now()}); save(); iceLock?.release().catch(()=>{}); alarm(); say("Time's up. Take the ice off, and check your skin.",3); showAlert("ice","Take the ice off","Check your skin.",btn("OK","go big",closeAlert)); return; }
+  if(db.ice.until&&left<=0&&!busy()&&$("alert").hidden){ if(takeIn()) return; db.ice.until=0; db.iceLog.push({at:Date.now()}); save(); iceLock?.release().catch(()=>{}); alarm(); say("Time's up. Take the ice off, and check your skin.",3); showAlert("ice","Take the ice off","Check your skin.",btn("OK","go big",closeAlert)); return; }
   if(busy()||!$("alert").hidden) return;
   if(dayKey(drawn)!==today()) catchUp();
-  const x=doses().find(x=>{ const late=minutesNow()-minutesOf(x.time), k=today()+x.m.id+x.time; return !x.log&&late>=0&&late<=60&&Date.now()>(snoozed[k]||0); }); if(!x) return;
+  const x=doses().find(x=>{ const late=minutesNow()-minutesOf(x.time), k=today()+x.m.id+x.time; return !x.log&&late>=0&&late<=60&&Date.now()>(snoozed[k]||0); }); if(!x||takeIn()) return; // marked in another copy? look again
   const k=today()+x.m.id+x.time; snoozed[k]=Date.now()+10*60000; alarm(); setTimeout(()=>say(`It's ${clock(Date.now())}. Medicine time: ${x.m.name}.`,3),1100);
   showAlert("pill",x.m.name,[`Set for ${clockOf(x.time)}.`,x.m.note].filter(Boolean).join(" "),btn("I've taken it","go big",()=>{ markDose(x,"taken"); closeAlert(); }),btn("Remind me in 10 minutes","",closeAlert),btn("Skip this one","",()=>{ markDose(x,"skipped"); closeAlert(); }));
 }
