@@ -70,7 +70,7 @@ export function reportPage(){
     h("article",{class:"report"},h("h1",{},"Home exercise report"),h("p",{class:"sides2"},h("span",{},`Name: ${S0.name.trim()||"______________________"}`),h("span",{},`${niceDay(dayKey(from))} to ${niceDay(dayKey(now))}`)),
       h("p",{},`Surgery: ${S0.side||"side not entered"} shoulder${S0.surgeryDate?", "+niceDay(S0.surgeryDate):""}. Sling mode: ${db.sling.on?"on":`off, cleared by ${db.sling.offBy} ${niceDay(db.sling.offDate)}`}.`),
       db.hold&&h("p",{class:"err"},`Exercises are paused since ${nice(db.hold.at)}: ${db.hold.why}`),
-      h("h2",{},"Exercises, last 14 days"),rows.length?table(["Exercise","Plan as entered","Cleared by","Done of planned","Estimated angle","Warnings"],rows):h("p",{},"None entered."),
+      h("h2",{},"Exercises, last 14 days"),rows.length?table(["Exercise","Plan as entered","Cleared by","Sessions done","Estimated angle","Warnings"],rows):h("p",{},"None entered."),
       h("div",{class:"two"},p.length>0&&h("div",{},h("h2",{},"Pain, 0 to 10"),painKey(),painChart(p,260)),...charts.map(([ex,r])=>h("div",{},h("h2",{},motionOf(ex).name+", estimated"),reachChart(ex,r,260)))),
       openNotes().length>0&&h("div",{},h("h2",{},"Things to ask or tell"),h("ul",{style:"gap:2px"},openNotes().slice(-10).map(n=>h("li",{},n.text)),openNotes().length>10&&h("li",{},`${openNotes().length-10} more in the app, under Things to ask or tell`))),
       log.length>0&&h("div",{},h("h2",{},"Changes and pauses"),h("ul",{style:"gap:2px"},log.map(x=>h("li",{},`${nice(x.at)}: ${x.text}`)))),

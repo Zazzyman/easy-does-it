@@ -214,9 +214,9 @@ function finished(s,r){
   const past=s.results.filter(x=>x.ended==="limit"||x.sets.some(y=>y.overs>0)).map(x=>x.name);
   const ice=+db.setup.iceMinutes>0;
   ask(null,past.length||r.broke?h("h1",{},"Done for now"):h("section",{class:"finale"},settling(),h("h1",{},"Done for now")),r.broke&&h("section",{class:"card careful"},h("p",{},"The app had a problem and stopped early. What you did was saved.")),
+    db.sling.on&&h("section",{class:"card sling"},head("sling","Put your sling back on")),
     s.results.length>0&&h("section",{class:"card divided"},s.results.map(x=>{ const did=x.sets.reduce((a,y)=>a+y.reps,0), all=x.asked.reps*x.asked.sets; return h("div",{class:"donerow"},did>=all&&!past.includes(x.name)&&bigTick(),h("strong",{},x.name),h("span",{},`${did} of ${all}`)); }),h("div",{class:"donerow"},h("strong",{},"Pain"),h("span",{},`${s.pain.before.n} before, ${s.pain.after.n} after`))),
     past.length>0&&h("section",{class:"card careful"},h("p",{},`${past.join(" and ")}: the camera saw your arm pass the limit. Tell your therapist.`)),
-    db.sling.on&&h("section",{class:"card sling"},head("sling","Put your sling back on")),
     h("div",{class:"dock pair"},ice&&btn([icon("ice"),`Ice, ${db.setup.iceMinutes} min`],"",startIce),btn([icon("ask"),"Write a note"],ice?"":"wide",()=>go("#/notes")),btn("Finish","go big",()=>go("#/today"))));
   say("Done for now."+(db.sling.on?" Put your sling back on.":"")+(past.length?" Your arm passed the limit today, so tell your therapist.":""),3);
 }
